@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Icon Maker</title></head>
+<body style="background:#0b0d14;color:#fff;font-family:sans-serif;text-align:center;padding:30px;">
+  <h2>⚔️ God's Game Icon Maker</h2>
+  <canvas id="c" width="512" height="512" style="width:160px;height:160px;border-radius:32px;border:2px solid #f5b942;"></canvas><br><br>
+  <button onclick="dl(192)" style="padding:14px 22px;font-size:16px;font-weight:bold;border-radius:10px;border:0;background:#22d3ee;margin:6px;">1. Download icon-192.png</button><br>
+  <button onclick="dl(512)" style="padding:14px 22px;font-size:16px;font-weight:bold;border-radius:10px;border:0;background:#f5b942;margin:6px;">2. Download icon-512.png</button>
+  <script>
+    function draw(size) {
+      const cv = document.createElement("canvas"); cv.width = size; cv.height = size;
+      const g = cv.getContext("2d");
+      const gr = g.createLinearGradient(0, 0, size, size);
+      gr.addColorStop(0, "#141824"); gr.addColorStop(1, "#0b0d14");
+      g.fillStyle = gr; g.fillRect(0, 0, size, size);
+      const ring = g.createLinearGradient(0, 0, size, size);
+      ring.addColorStop(0, "#f5b942"); ring.addColorStop(1, "#ff5733");
+      g.strokeStyle = ring; g.lineWidth = size * 0.06;
+      g.beginPath(); g.arc(size/2, size/2, size*0.36, 0, Math.PI*2); g.stroke();
+      g.fillStyle = ring; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `900 ${Math.round(size*0.34)}px system-ui, sans-serif`;
+      g.fillText("GG", size/2, size*0.52);
+      return cv;
+    }
+    document.getElementById("c").getContext("2d").drawImage(draw(512), 0, 0);
+    function dl(size) {
+      draw(size).toBlob(b => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(b); a.download = `icon-${size}.png`; a.click();
+      }, "image/png");
+    }
+  </script>
+</body>
+</html>
