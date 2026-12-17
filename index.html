@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>God's Game — Squad Fitness RPG</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --card: #141824;
+      --card2: #1c2233;
+      --border: #272f45;
+      --text: #f3f5f9;
+      --muted: #8f9bb3;
+      --gold: #f5b942;
+      --fire: #ff5733;
+      --cyan: #22d3ee;
+      --green: #22c55e;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 84px;
+    }
+    .hidden { display: none !important; }
+    .container { max-width: 520px; margin: 0 auto; padding: 14px; }
+    .auth-wrap {
+      min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+      padding: 20px; max-width: 440px; margin: 0 auto;
+    }
+    .logo-title {
+      font-size: 28px; font-weight: 900; letter-spacing: 0.5px; text-align: center;
+      background: linear-gradient(90deg, var(--gold), var(--fire));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    }
+    .card-title { font-size: 15px; font-weight: 800; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+    input, select, textarea {
+      width: 100%; background: var(--card2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 12px; font-size: 14px; margin-bottom: 9px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .btn {
+      width: 100%; border: none; border-radius: 11px; padding: 12px;
+      font-size: 14px; font-weight: 800; cursor: pointer; transition: transform 0.08s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, var(--gold), var(--fire)); color: #0b0d14; }
+    .btn-cyan { background: var(--cyan); color: #0b0d14; }
+    .btn-ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; width: auto; border-radius: 8px; }
+    .btn-danger { background: rgba(255, 87, 51, 0.16); color: var(--fire); border: 1px solid rgba(255,87,51,0.35); }
+    .hud {
+      background: linear-gradient(145deg, #171c2b, #10141f);
+      border-bottom: 1px solid var(--border); padding: 14px; position: sticky; top: 0; z-index: 20;
+    }
+    .hud-inner { max-width: 520px; margin: 0 auto; }
+    .hud-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .player-name { font-size: 17px; font-weight: 900; }
+    .title-badge {
+      display: inline-block; font-size: 11px; font-weight: 800;
+      padding: 3px 9px; border-radius: 999px; margin-top: 3px;
+      background: rgba(245, 185, 66, 0.15); color: var(--gold); border: 1px solid rgba(245, 185, 66, 0.4);
+    }
+    .hud-stats { display: flex; gap: 8px; align-items: center; }
+    .pill {
+      background: var(--card2); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+    }
+    .xp-bar-bg {
+      height: 8px; background: var(--card2); border-radius: 999px; overflow: hidden; margin-top: 10px;
+    }
+    .xp-bar-fill {
+      height: 100%; background: linear-gradient(90deg, var(--cyan), var(--gold)); width: 0%; transition: width 0.35s;
+    }
+    .xp-text { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .seg { display: flex; gap: 6px; background: var(--card2); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .seg button {
+      flex: 1; border: none; background: transparent; color: var(--muted);
+      padding: 9px 6px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .seg button.active { background: var(--card); color: var(--gold); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip {
+      background: var(--card2); border: 1px solid var(--border); color: var(--text);
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    }
+    .today-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .today-user {
+      min-width: 72px; text-align: center; background: var(--card2);
+      border: 1px solid rgba(34, 197, 94, 0.45); border-radius: 12px; padding: 7px 6px; font-size: 11px;
+    }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 50%; margin: 0 auto 4px;
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px;
+      background: linear-gradient(135deg, var(--gold), var(--fire)); color: #0b0d14;
+    }
+    .tag { font-size: 10px; font-weight: 900; padding: 3px 7px; border-radius: 6px; text-transform: uppercase; }
+    .tag-gym { background: rgba(245, 185, 66, 0.16); color: var(--gold); }
+    .tag-home { background: rgba(168, 85, 247, 0.18); color: var(--purple); }
+    .tag-cardio { background: rgba(34, 211, 238, 0.16); color: var(--cyan); }
+    .pr-badge {
+      display: inline-block; background: rgba(255, 87, 51, 0.2); color: var(--fire);
+      border: 1px solid rgba(255, 87, 51, 0.45); font-size: 11px; font-weight: 800;
+      padding: 2px 7px; border-radius: 6px; margin-top: 6px;
+    }
+    .ex-line { font-size: 13px; color: #dbe2f0; padding: 4px 0; border-bottom: 1px dashed #232a3d; }
+    .ex-line:last-child { border-bottom: none; }
+    .post-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+    .cheer-btn {
+      background: var(--card2); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .cheer-btn.cheered { border-color: var(--fire); background: rgba(255, 87, 51, 0.18); color: var(--fire); }
+    .comment-box { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .comment-item { font-size: 12px; margin-bottom: 5px; color: #d5dce8; }
+    .prog-bg { height: 12px; background: var(--card2); border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .prog-water { height: 100%; background: linear-gradient(90deg, #0ea5e9, var(--cyan)); width: 0%; transition: width 0.3s; }
+    .prog-cal { height: 100%; background: linear-gradient(90deg, var(--green), var(--gold)); width: 0%; transition: width 0.3s; }
+    .rank-row {
+      display: flex; align-items: center; gap: 10px; padding: 10px;
+      background: var(--card2); border-radius: 12px; margin-bottom: 8px; border: 1px solid var(--border);
+    }
+    .rank-row.me { border-color: var(--gold); }
+    .rank-num { font-size: 18px; font-weight: 900; width: 28px; text-align: center; }
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #10131e;
+      border-top: 1px solid var(--border); display: flex; z-index: 30;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav button {
+      flex: 1; background: none; border: none; color: var(--muted);
+      padding: 9px 2px; font-size: 11px; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .nav button span.ico { font-size: 18px; }
+    .nav button.active { color: var(--gold); }
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #1c2438; border: 1px solid var(--gold); color: var(--text);
+      padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 800;
+      z-index: 99; box-shadow: 0 8px 24px rgba(0,0,0,0.5); text-align: center;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+
+<div id="toast" class="toast hidden"></div>
+
+<!-- LOGIN / JOIN SCREEN -->
+<div id="authScreen" class="auth-wrap">
+  <div class="logo-title">⚔️ GOD'S GAME</div>
+  <div class="subtitle">Private Squad Fitness RPG • Invite Only</div>
+
+  <div class="card">
+    <div class="seg">
+      <button id="authTabLogin" class="active" onclick="app.switchAuth('login')">Login</button>
+      <button id="authTabSignup" onclick="app.switchAuth('signup')">Join Squad</button>
+    </div>
+
+    <div id="signupFields" class="hidden">
+      <input id="authName" type="text" placeholder="Your Warrior Name (e.g. Aarav)" maxlength="20" />
+      <input id="authCode" type="text" placeholder="Secret Squad Invite Code" />
+    </div>
+    <input id="authEmail" type="email" placeholder="Email address" />
+    <input id="authPass" type="password" placeholder="Password (min 6 chars)" />
+    <button id="authBtn" class="btn btn-primary" onclick="app.submitAuth()">Enter Arena</button>
+    <div id="authErr" class="muted" style="color:var(--fire);margin-top:8px;text-align:center;"></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp" class="hidden">
+  <div class="hud">
+    <div class="hud-inner">
+      <div class="hud-top">
+        <div>
+          <div class="player-name" id="hudName">Warrior</div>
+          <span class="title-badge" id="hudTitle">Awakened Rookie</span>
+        </div>
+        <div class="hud-stats">
+          <div class="pill" id="hudStreak">🔥 0d</div>
+          <div class="pill" style="color:var(--cyan)" id="hudLevel">Lv. 1</div>
+          <button class="btn btn-ghost btn-sm" onclick="app.logout()" title="Logout">↪</button>
+        </div>
+      </div>
+      <div class="xp-bar-bg"><div class="xp-bar-fill" id="hudXpFill"></div></div>
+      <div class="xp-text">
+        <span id="hudXpLabel">0 / 150 XP</span>
+        <span id="hudMult">Streak Bonus: 1.0x</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- TAB 1: LIVE FEED -->
+    <section id="tabFeed">
+      <div class="card">
+        <div class="card-title"><span>⚡ Active Today</span><span class="muted" id="todayDateLabel"></span></div>
+        <div id="todayStrip" class="today-strip"><span class="muted">No one has logged today yet — be first!</span></div>
+      </div>
+      <div id="feedList"></div>
+    </section>
+
+    <!-- TAB 2: TRAIN -->
+    <section id="tabTrain" class="hidden">
+      <div class="seg">
+        <button id="modeGym" class="active" onclick="app.setTrainMode('gym')">🏋️ Gym</button>
+        <button id="modeHome" onclick="app.setTrainMode('home')">🏠 Home</button>
+        <button id="modeCardio" onclick="app.setTrainMode('cardio')">🏃 Cardio</button>
+      </div>
+
+      <div id="strengthBox" class="card">
+        <div class="card-title">
+          <span id="strengthTitle">🏋️ Log Gym Workout</span>
+          <span class="muted">+XP & PR Bonus</span>
+        </div>
+        <div id="quickChips" class="chip-wrap"></div>
+        <div id="exerciseRows"></div>
+        <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="app.addExerciseRow()">+ Add Exercise</button>
+        <input id="workoutNote" type="text" placeholder="Optional note (e.g. Felt super strong today!)" />
+        <button class="btn btn-primary" onclick="app.logWorkout()">Complete & Claim XP ⚡</button>
+      </div>
+
+      <div id="cardioBox" class="card hidden">
+        <div class="card-title"><span>🏃 Log Cardio Session</span><span class="muted">Distance + Time XP</span></div>
+        <select id="cardioType">
+          <option value="Running">Running</option>
+          <option value="Brisk Walk">Brisk Walk</option>
+          <option value="Cycling">Cycling</option>
+          <option value="Jump Rope / HIIT">Jump Rope / HIIT</option>
+        </select>
+        <div class="row">
+          <input id="cardioDist" type="number" step="0.1" placeholder="Distance (km)" />
+          <input id="cardioMins" type="number" placeholder="Time (mins)" />
+        </div>
+        <input id="cardioNote" type="text" placeholder="Optional note (e.g. Morning park run)" />
+        <button class="btn btn-cyan" onclick="app.logCardio()">Log Cardio & Claim XP ⚡</button>
+      </div>
+    </section>
+
+    <!-- TAB 3: FUEL -->
+    <section id="tabFuel" class="hidden">
+      <div class="card">
+        <div class="card-title"><span>💧 Daily Water</span><span id="waterText">0 / 3000 ml</span></div>
+        <div class="prog-bg"><div id="waterFill" class="prog-water"></div></div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn btn-cyan" onclick="app.addWater(250)">+ 250 ml</button>
+          <button class="btn btn-ghost" onclick="app.addWater(500)">+ 500 ml</button>
+          <button class="btn btn-danger btn-sm" onclick="app.addWater(-250)">-250</button>
+        </div>
+        <div class="muted" style="margin-top:8px;">Hitting 100% daily goal gives +25 Bonus XP (once/day)!</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🔥 Daily Calories</span><span id="calText">0 / 2200 kcal</span></div>
+        <div class="prog-bg"><div id="calFill" class="prog-cal"></div></div>
+        <div class="row" style="margin-top:8px;">
+          <input id="calInput" type="number" placeholder="Add kcal (e.g. 450)" style="margin:0;" />
+          <button class="btn btn-primary" style="flex:0.6;" onclick="app.addCalories()">+ Add</button>
+        </div>
+        <div class="chip-wrap" style="margin-top:9px;margin-bottom:0;">
+          <span class="chip" onclick="app.quickCal(200)">+200 Snack</span>
+          <span class="chip" onclick="app.quickCal(450)">+450 Meal</span>
+          <span class="chip" onclick="app.quickCal(700)">+700 Heavy Meal</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚙️ My Daily Targets</span></div>
+        <div class="row">
+          <div><label class="muted">Water Goal (ml)</label><input id="goalWater" type="number" /></div>
+          <div><label class="muted">Calorie Goal (kcal)</label><input id="goalCal" type="number" /></div>
+        </div>
+        <button class="btn btn-ghost" onclick="app.saveFuelGoals()">Save Targets</button>
+      </div>
+    </section>
+
+    <!-- TAB 4: RANKS -->
+    <section id="tabRanks" class="hidden">
+      <div class="seg">
+        <button id="rankWeekly" class="active" onclick="app.setRankMode('weekly')">🏆 This Week</button>
+        <button id="rankAll" onclick="app.setRankMode('alltime')">👑 All-Time</button>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span id="rankHeading">Weekly Leaderboard</span>
+          <span class="muted" id="weekLabel"></span>
+        </div>
+        <div id="rankList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ROUTINES -->
+    <section id="tabRoutines" class="hidden">
+      <button class="btn btn-primary" style="margin-bottom:12px;" onclick="app.toggleRoutineForm()">+ Create & Share Routine</button>
+
+      <div id="routineForm" class="card hidden">
+        <div class="card-title"><span>📋 Share Squad Routine</span></div>
+        <input id="rtName" type="text" placeholder="Routine Name (e.g. Demon Push Day)" />
+        <select id="rtType">
+          <option value="gym">🏋️ Gym Routine</option>
+          <option value="home">🏠 Home Routine</option>
+        </select>
+        <div id="rtExList"></div>
+        <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="app.addRoutineExRow()">+ Add Exercise</button>
+        <button class="btn btn-primary" onclick="app.saveRoutine()">Publish to Squad</button>
+      </div>
+
+      <div id="routineList"></div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button id="navFeed" class="active" onclick="app.switchTab('Feed')"><span class="ico">🔥</span>Feed</button>
+    <button id="navTrain" onclick="app.switchTab('Train')"><span class="ico">💪</span>Train</button>
+    <button id="navFuel" onclick="app.switchTab('Fuel')"><span class="ico">💧</span>Fuel</button>
+    <button id="navRanks" onclick="app.switchTab('Ranks')"><span class="ico">🏆</span>Ranks</button>
+    <button id="navRoutines" onclick="app.switchTab('Routines')"><span class="ico">📋</span>Routines</button>
+  </nav>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+  import { getFirestore, doc, setDoc, getDoc, updateDoc, addDoc, deleteDoc, collection, query, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+  const INVITE_CODE = "GODGAME77";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB56dbSk4bQXEElCXMU3h2YKKS2Rv1Modg",
+    authDomain: "god-game-2c69d.firebaseapp.com",
+    projectId: "god-game-2c69d",
+    storageBucket: "god-game-2c69d.firebasestorage.app",
+    messagingSenderId: "770998462219",
+    appId: "1:770998462219:web:c9c464fa98aeefd2b9e40e"
+  };
+
+  const fbApp = initializeApp(firebaseConfig);
+  const auth = getAuth(fbApp);
+  const db = getFirestore(fbApp);
+
+  let authMode = "login";
+  let trainMode = "gym";
+  let rankMode = "weekly";
+  let currentUser = null;
+  let myProfile = null;
+  let allUsers = [];
+  let feedPosts = [];
+  let routines = [];
+  let exerciseRows = [];
+  let rtExRows = [];
+  let openComments = new Set();
+  let unsubs = [];
+
+  const GYM_PRESETS = ["Bench Press", "Squat", "Deadlift", "Overhead Press", "Lat Pulldown", "Barbell Row", "Bicep Curl", "Leg Press"];
+  const HOME_PRESETS = ["Push-ups", "Bodyweight Squats", "Pull-ups", "Lunges", "Plank (sec)", "Burpees", "Pike Push-ups", "Crunches"];
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function getTodayKey(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  function getYesterdayKey() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return getTodayKey(d);
+  }
+  function getWeekKey(date = new Date()) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  }
+
+  function getLevelInfo(xp = 0) {
+    let level = 1;
+    let rem = xp;
+    while (true) {
+      const need = 50 + level * 100;
+      if (rem < need) return { level, cur: rem, need, pct: Math.round((rem / need) * 100) };
+      rem -= need;
+      level++;
+    }
+  }
+
+  function computeUniqueTitles(users) {
+    const sorted = [...users].sort((a, b) => (b.xp || 0) - (a.xp || 0));
+    const used = new Set();
+    const titleMap = {};
+
+    for (const u of sorted) {
+      const gym = u.gymCount || 0;
+      const home = u.homeCount || 0;
+      const cardio = u.cardioCount || 0;
+      const total = gym + home + cardio;
+      const streak = u.streak || 0;
+      const prs = u.prsHit || 0;
+      const water = u.waterGoalsHit || 0;
+      const cheers = u.cheersGiven || 0;
+      const vol = u.totalVolumeKg || 0;
+      const km = u.totalCardioKm || 0;
+
+      const can
