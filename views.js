@@ -24,7 +24,6 @@ export function renderFeed(st) {
   $("todayDateLabel").textContent = today;
   const titles = computeUniqueTitles(st.allUsers), byId = Object.fromEntries(st.allUsers.map(u => [u.uid, u]));
 
-  // Instagram Story Strip (24h active stories)
   const stories = st.feedPosts.filter(p => p.type === "story" && (p.expiresAt || 0) > now);
   const latestStoryByUid = {};
   stories.forEach(s => { if (!latestStoryByUid[s.uid]) latestStoryByUid[s.uid] = s; });
@@ -37,11 +36,9 @@ export function renderFeed(st) {
   ].join("");
   $("storyStrip").innerHTML = storyHtml;
 
-  // Active Today Strip
   const active = st.allUsers.filter(u => u.lastWorkoutDate === today);
   $("todayStrip").innerHTML = active.length ? active.map(u => `<div class="story-item" style="width:58px;" onclick="app.openPlayer('${u.uid}')">${avatarHtml(u, 42)}<div class="story-name" style="margin-top:3px;">${esc(u.name)}</div></div>`).join("") : `<span class="muted">No one has trained today yet — be first!</span>`;
 
-  // Main Posts (Photos + Workouts)
   const posts = st.feedPosts.filter(p => p.type !== "story");
   if (!posts.length) { $("feedList").innerHTML = `<div class="card muted" style="text-align:center;">No posts yet. Share a photo or log a workout!</div>`; return; }
   $("feedList").innerHTML = posts.map(p => {
@@ -117,9 +114,8 @@ export function renderRoutines(st) {
 export function renderMe(st) {
   const p = st.myProfile; if (!p) return;
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(p.xp || 0).level, tier = getRankTier(lv);
-  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div>`;
+  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.editName()" title="Edit Name">✏️</button><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div>`;
 
-  // 30-Day Activity Calendar
   const dayCounts = {};
   st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => {
     if (w.createdAt?.toDate) { const k = getTodayKey(w.createdAt.toDate()); dayCounts[k] = (dayCounts[k] || 0) + 1; }
@@ -137,7 +133,6 @@ export function renderMe(st) {
   $("meCalCount").textContent = `${activeDays} / 30 days active`;
   $("meCalendar").innerHTML = calHtml;
 
-  // Exercise Progress & PRs
   const exMap = {};
   st.myWorkouts.filter(w => w.type === "gym" || w.type === "home").forEach(w => {
     (w.exercises || []).forEach(e => {
@@ -158,7 +153,6 @@ export function renderMe(st) {
     $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best Weight: <b style="color:var(--gold)">${bestW} kg</b></span><span>Max Reps: <b style="color:var(--cyan)">${bestR}</b></span></div>${cur.sessions.slice(0, 10).map(s => `<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex, s.isGym)}</div>`).join("")}`;
   }
 
-  // Personal History
   const mine = st.myWorkouts.filter(w => w.type !== "story" && (st.meFilter === "all" || w.type === st.meFilter));
   $("meHistoryList").innerHTML = mine.length ? mine.map(w => {
     const det = w.type === "cardio" ? `🏃 ${esc(w.activity)} ${w.distance}km (${w.duration}m)` : w.type === "photo" ? `📸 Photo: ${esc(w.note || "No caption")}` : (w.exercises||[]).map(e=>`<div>• <b>${esc(e.name)}</b>: ${formatEx(e, w.type==="gym")}</div>`).join("");
