@@ -66,9 +66,8 @@
         <div id="storyStrip" class="story-strip"></div>
       </div>
       <div class="quick-bar">
-        <button onclick="app.openPhotoModal()">📸 Post Photo</button>
         <button onclick="app.pickStory()">⚡ + Story</button>
-        <button onclick="app.switchTab('Train')">💪 Workout</button>
+        <button onclick="app.switchTab('Train')">💪 Log Workout</button>
       </div>
       <div class="card" style="padding:10px 14px;">
         <div class="card-title" style="margin-bottom:6px;"><span>⚡ Active Today</span><span class="muted" id="todayDateLabel"></span></div>
@@ -202,19 +201,6 @@
     </section>
   </div>
 
-  <div id="photoModal" class="modal-bg hidden" onclick="if(event.target===this)app.closePhotoModal()">
-    <div class="modal-card">
-      <div class="card-title"><span>📸 Share Photo with Squad</span><button class="btn btn-ghost btn-sm" onclick="app.closePhotoModal()">✕</button></div>
-      <label class="btn btn-ghost" style="display:block;text-align:center;margin-bottom:10px;">
-        Choose Photo from Gallery / Camera
-        <input id="postPhotoInput" type="file" accept="image/*" class="hidden" onchange="app.onPostPhotoPicked(this)" />
-      </label>
-      <img id="postPhotoPreview" class="feed-photo hidden" style="margin-bottom:10px;" />
-      <input id="postPhotoCaption" type="text" placeholder="Write a caption (e.g. Post-workout pump!)" />
-      <button class="btn btn-primary" onclick="app.publishPhotoPost()">Post to Feed 🚀</button>
-    </div>
-  </div>
-
   <div id="storyModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeStory()">
     <div class="story-modal" id="storyModalBody"></div>
   </div>
@@ -239,4 +225,4 @@
 
 <script type="module" src="app.js"></script>
 </body>
-  </html>
+</html>                                                                            </html>
