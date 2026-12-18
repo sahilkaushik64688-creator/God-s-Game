@@ -133,7 +133,8 @@ export function renderTrainBuilder(st) {
         <div class="set-row">
           <span class="set-lbl">S${si + 1}</span>
           <input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" />
-          ${isGym ? `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" />` : ""}
+          <span class="set-unit">reps</span>
+          ${isGym ? `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>` : ""}
           ${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}
         </div>`).join("")}
       <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:4px;" onclick="app.addSet(${i})">+ Add Set</button>
@@ -160,7 +161,7 @@ export function renderRtFormRows(st) {
 }
 export function renderRoutines(st) {
   if (!st.routines.length) { $("routineList").innerHTML = `<div class="card muted" style="text-align:center;">No shared routines yet. Create one!</div>`; return; }
-  $("routineList").innerHTML = st.routines.map(r => `<div class="card"><div class="card-title"><span>${esc(r.name)}</span><span class="tag ${r.type==="gym"?"tag-gym":"tag-home"}">${esc(r.type)}</span></div><div class="muted" style="margin-bottom:8px;">Shared by ${esc(r.creatorName||"Squad Member")}</div>${(r.exercises||[]).map(e=>`<div class="ex-line">• <b>${esc(e.name)}</b>: ${e.sets} × ${e.reps}</div>`).join("")}<div class="row" style="margin-top:10px;"><button class="btn btn-primary btn-sm" onclick="app.startRoutine('${r.id}')">⚡ Start This Routine</button>${r.uid===st.currentUser?.uid?`<button class="btn btn-danger btn-sm" style="flex:0.3;" onclick="app.deleteRoutine('${r.id}')">Delete</button>`:""}</div></div>`).join("");
+  $("routineList").innerHTML = st.routines.map(r => `<div class="card"><div class="card-title"><span>${esc(r.name)}</span><span class="tag ${r.type==="gym"?"tag-gym":"tag-home"}">${esc(r.type)}</span></div><div class="muted" style="margin-bottom:8px;">Shared by ${esc(r.creatorName||"Squad Member")}</div>${(r.exercises||[]).map(e=>`<div class="ex-line">• <b>${esc(e.name)}</b>: ${e.sets} × ${e.reps}</div>`).join("")}<div class="row" style="margin-top:10px;"><button class="btn btn-primary btn-sm" onclick="app.startRoutine('${r.id}')">⚡ Start This Routine</button>${r.uid===st.currentUser?.uid?`<button class="btn btn-danger btn-sm" onclick="app.deleteRoutine('${r.id}')">Delete</button>`:""}</div></div>`).join("");
 }
 export function renderMe(st) {
   const p = st.myProfile; if (!p) return;
