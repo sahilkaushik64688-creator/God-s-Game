@@ -49,6 +49,21 @@ export function getRankTier(level = 1) {
   if (level >= 3) return { name: "Silver", icon: "🥈", cls: "tier-silver" };
   return { name: "Bronze", icon: "🥉", cls: "tier-bronze" };
 }
+export function getBadges(u) {
+  const tot = (u?.gymCount || 0) + (u?.homeCount || 0) + (u?.cardioCount || 0);
+  const vol = u?.totalVolumeKg || 0, km = u?.totalCardioKm || 0;
+  const st = u?.bestStreak || 0, prs = u?.prsHit || 0, wat = u?.waterGoalsHit || 0;
+  return [
+    { ico: "⚔️", name: "First Blood", desc: "1+ Workout", ok: tot >= 1 },
+    { ico: "💯", name: "Iron Habit", desc: "25+ Workouts", ok: tot >= 25 },
+    { ico: "🦾", name: "10-Ton Lifter", desc: "10,000+ kg", ok: vol >= 10000 },
+    { ico: "🏆", name: "PR Hunter", desc: "5+ PRs", ok: prs >= 5 },
+    { ico: "🔥", name: "7-Day Demon", desc: "7d Streak", ok: st >= 7 },
+    { ico: "👑", name: "Unstoppable", desc: "30d Streak", ok: st >= 30 },
+    { ico: "🏃", name: "Road Warrior", desc: "25+ km Run", ok: km >= 25 },
+    { ico: "💧", name: "Hydro Master", desc: "5+ Water Goals", ok: wat >= 5 }
+  ];
+}
 export function avatarHtml(u, size = 36) {
   const tier = getRankTier(getLevelInfo(u?.xp || 0).level).cls;
   const inner = u?.dp ? `<img src="${u.dp}" alt="" />` : esc((u?.name || "?")[0].toUpperCase());
