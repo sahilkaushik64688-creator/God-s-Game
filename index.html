@@ -159,14 +159,21 @@
     </section>
 
     <section id="tabRoutines" class="hidden">
-      <button class="btn btn-primary" style="margin-bottom:12px;" onclick="app.toggleRoutineForm()">+ Create & Share Routine</button>
+      <div class="seg">
+        <button id="planGlobal" class="active" onclick="app.setPlanScope('global')">🌍 Global Plans</button>
+        <button id="planPersonal" onclick="app.setPlanScope('personal')">🔒 Personal Plans</button>
+      </div>
+      <button class="btn btn-primary" style="margin-bottom:12px;" onclick="app.toggleRoutineForm()">+ Create New Plan</button>
       <div id="routineForm" class="card hidden">
-        <div class="card-title"><span>📋 Share Squad Routine</span></div>
-        <input id="rtName" type="text" placeholder="Routine Name (e.g. Demon Push Day)" />
-        <select id="rtType"><option value="gym">🏋️ Gym Routine</option><option value="home">🏠 Home Routine</option></select>
+        <div class="card-title"><span>📋 New Workout Plan</span></div>
+        <input id="rtName" type="text" placeholder="Plan Name (e.g. Demon Push Day)" />
+        <div class="row">
+          <select id="rtType"><option value="gym">🏋️ Gym</option><option value="home">🏠 Home</option></select>
+          <select id="rtScope"><option value="personal">🔒 Personal (Only Me)</option><option value="global">🌍 Global (Everyone)</option></select>
+        </div>
         <div id="rtExList"></div>
         <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="app.addRoutineExRow()">+ Add Exercise</button>
-        <button class="btn btn-primary" onclick="app.saveRoutine()">Publish to Squad</button>
+        <button class="btn btn-primary" onclick="app.saveRoutine()">Save Plan</button>
       </div>
       <div id="routineList"></div>
     </section>
@@ -195,7 +202,6 @@
     </section>
   </div>
 
-  <!-- MODALS -->
   <div id="photoModal" class="modal-bg hidden" onclick="if(event.target===this)app.closePhotoModal()">
     <div class="modal-card">
       <div class="card-title"><span>📸 Share Photo with Squad</span><button class="btn btn-ghost btn-sm" onclick="app.closePhotoModal()">✕</button></div>
@@ -233,4 +239,4 @@
 
 <script type="module" src="app.js"></script>
 </body>
-          </html>
+  </html>
