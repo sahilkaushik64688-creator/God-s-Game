@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blue Logo Maker</title></head>
+<body style="background:#0b0d14;color:#fff;font-family:sans-serif;text-align:center;padding:28px;">
+  <h2>🛡️ New Electric Blue Logo</h2>
+  <canvas id="c" width="512" height="512" style="width:180px;height:180px;border-radius:36px;border:2px solid #38bdf8;box-shadow:0 0 24px rgba(56,189,248,0.4);"></canvas><br><br>
+  <button onclick="dl(192)" style="padding:14px 22px;font-size:15px;font-weight:bold;border-radius:10px;border:0;background:#38bdf8;color:#0b0d14;margin:6px;">1. Download icon-192.png</button><br>
+  <button onclick="dl(512)" style="padding:14px 22px;font-size:15px;font-weight:bold;border-radius:10px;border:0;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;margin:6px;">2. Download icon-512.png</button>
+  <script>
+    function draw(s) {
+      const cv = document.createElement("canvas"); cv.width = s; cv.height = s;
+      const g = cv.getContext("2d"), cx = s / 2, cy = s / 2;
+      const bg = g.createRadialGradient(cx, cy * 0.85, s * 0.05, cx, cy, s * 0.72);
+      bg.addColorStop(0, "#172554"); bg.addColorStop(1, "#050811");
+      g.fillStyle = bg; g.fillRect(0, 0, s, s);
+
+      // Glowing RPG Hexagon Shield
+      g.save();
+      const r = s * 0.4;
+      const sh = g.createLinearGradient(0, s * 0.1, s, s * 0.9);
+      sh.addColorStop(0, "#67e8f9"); sh.addColorStop(0.5, "#38bdf8"); sh.addColorStop(1, "#2563eb");
+      g.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        const x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+        i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      g.closePath();
+      g.fillStyle = "#0b1224"; g.fill();
+      g.shadowColor = "#38bdf8"; g.shadowBlur = s * 0.06;
+      g.strokeStyle = sh; g.lineWidth = s * 0.04; g.stroke();
+      g.restore();
+
+      // Mini Crown at Top
+      g.save();
+      g.fillStyle = "#67e8f9"; g.shadowColor = "#38bdf8"; g.shadowBlur = s * 0.03;
+      g.beginPath();
+      g.moveTo(cx - s*0.11, s*0.29); g.lineTo(cx - s*0.13, s*0.20);
+      g.lineTo(cx - s*0.05, s*0.25); g.lineTo(cx, s*0.18);
+      g.lineTo(cx + s*0.05, s*0.25); g.lineTo(cx + s*0.13, s*0.20);
+      g.lineTo(cx + s*0.11, s*0.29); g.closePath(); g.fill();
+      g.restore();
+
+      // Metallic 3D "GG"
+      g.save();
+      const tx = g.createLinearGradient(0, s * 0.34, 0, s * 0.66);
+      tx.addColorStop(0, "#ffffff"); tx.addColorStop(0.5, "#7dd3fc"); tx.addColorStop(1, "#2563eb");
+      g.font = `900 ${Math.round(s * 0.31)}px system-ui, sans-serif`;
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.shadowColor = "rgba(0,0,0,0.85)"; g.shadowBlur = s * 0.04; g.shadowOffsetY = s * 0.02;
+      g.fillStyle = tx; g.fillText("GG", cx, s * 0.51);
+      g.strokeStyle = "#bae6fd"; g.lineWidth = s * 0.006; g.strokeText("GG", cx, s * 0.51);
+      g.restore();
+
+      // Barbell Accent Below
+      g.save();
+      g.fillStyle = "#38bdf8"; g.shadowColor = "#38bdf8"; g.shadowBlur = s * 0.025;
+      g.fillRect(cx - s*0.15, s*0.70, s*0.30, s*0.024);
+      g.fillRect(cx - s*0.18, s*0.67, s*0.032, s*0.084);
+      g.fillRect(cx - s*0.21, s*0.685, s*0.022, s*0.054);
+      g.fillRect(cx + s*0.148, s*0.67, s*0.032, s*0.084);
+      g.fillRect(cx + s*0.188, s*0.685, s*0.022, s*0.054);
+      g.restore();
+      return cv;
+    }
+    document.getElementById("c").getContext("2d").drawImage(draw(512), 0, 0);
+    function dl(s) {
+      draw(s).toBlob(b => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(b); a.download = `icon-${s}.png`; a.click();
+      }, "image/png");
+    }
+  </script>
+</body>
+</html>
