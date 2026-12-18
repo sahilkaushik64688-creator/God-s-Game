@@ -147,6 +147,12 @@ window.app = {
     }
     showToast("🗑️ Post deleted");
   },
+  async editName() {
+    const n = (prompt("Enter your new Warrior Name:", st.myProfile?.name || "") || "").trim().slice(0, 20);
+    if (!n) return;
+    await updateDoc(doc(db, "users", st.currentUser.uid), { name: n });
+    showToast("✅ Name updated!");
+  },
   pickDp() { $("dpInput").click(); },
   async onDpPicked(inp) {
     if (!inp.files?.[0]) return;
