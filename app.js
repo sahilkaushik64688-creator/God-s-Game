@@ -16,13 +16,19 @@ const st = {
 
 onAuthStateChanged(auth, async (user) => {
   st.unsubs.forEach(u => u()); st.unsubs = [];
+  $("splashScreen")?.classList.add("hidden");
   if (!user) {
     st.currentUser = null; st.myProfile = null;
     $("authScreen").classList.remove("hidden"); $("mainApp").classList.add("hidden"); return;
   }
   st.currentUser = user;
   const snap = await getDoc(doc(db, "users", user.uid));
-  if (!snap.exists()) { $("authErr").textContent = "Account missing squad profile."; await signOut(auth); return; }
+  if (!snap.exists()) {
+    $("authErr").textContent = "Account missing squad profile.";
+    $("authScreen").classList.remove("hidden");
+    await signOut(auth);
+    return;
+  }
   $("authScreen").classList.add("hidden"); $("mainApp").classList.remove("hidden");
   st.unsubs.push(onSnapshot(collection(db, "users"), (s) => {
     st.allUsers = s.docs.map(d => ({ uid: d.id, ...d.data() }));
@@ -85,6 +91,8 @@ window.app = {
   async logout() {
     if (!confirm("Log out of God's Game?")) return;
     $("settingsModal").classList.add("hidden");
+    $("mainApp").classList.add("hidden");
+    $("authScreen").classList.remove("hidden");
     await signOut(auth);
   },
   openSettings() { $("settingsModal").classList.remove("hidden"); },
