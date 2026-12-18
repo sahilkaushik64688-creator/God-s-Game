@@ -11,7 +11,7 @@ const st = {
   authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "",
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
   exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
-  openComments: new Set(), unsubs: [], pendingPostPhoto: "", pendingWkPhoto: ""
+  openComments: new Set(), unsubs: []
 };
 
 onAuthStateChanged(auth, async (user) => {
@@ -82,7 +82,17 @@ window.app = {
       $("authErr").textContent = e.code === "auth/invalid-credential" ? "Wrong email or password." : e.code === "auth/email-already-in-use" ? "Email already exists! Tap Login." : e.message;
     }
   },
-  async logout() { await signOut(auth); },
+  async logout() {
+    if (!confirm("Log out of God's Game?")) return;
+    $("settingsModal").classList.add("hidden");
+    await signOut(auth);
+  },
+  openSettings() { $("settingsModal").classList.remove("hidden"); },
+  closeSettings() { $("settingsModal").classList.add("hidden"); },
+  async copyInvite() {
+    try { await navigator.clipboard.writeText(INVITE_CODE); showToast(`🔑 Copied code: ${INVITE_CODE}`); }
+    catch { showToast(`🔑 Invite Code: ${INVITE_CODE}`); }
+  },
   switchTab(tab) {
     ["Feed","Train","Fuel","Ranks","Routines","Me"].forEach(t => { $("tab"+t).classList.toggle("hidden", t !== tab); $("nav"+t).classList.toggle("active", t === tab); });
   },
@@ -98,11 +108,6 @@ window.app = {
   addSet(i) { const sl = st.exerciseRows[i].setsList, last = sl[sl.length - 1] || { reps: 10, weight: 0 }; sl.push({ reps: last.reps, weight: last.weight }); renderTrainBuilder(st); },
   removeSet(i, si) { st.exerciseRows[i].setsList.splice(si, 1); renderTrainBuilder(st); },
   updateSet(i, si, k, v) { st.exerciseRows[i].setsList[si][k] = v; },
-  async onWkPhotoPicked(inp) {
-    if (!inp.files?.[0]) return;
-    st.pendingWkPhoto = await compressImage(inp.files[0], 720, 0.62);
-    $("wkPhotoPreview").src = st.pendingWkPhoto; $("wkPhotoPreview").classList.remove("hidden");
-  },
   async logWorkout() {
     const isGym = st.trainMode === "gym";
     const valid = st.exerciseRows.map(e => ({ name: (e.name || "").trim(), setsList: (e.setsList || []).map(s => ({ reps: Number(s.reps) || 0, weight: isGym ? (Number(s.weight) || 0) : 0 })).filter(s => s.reps > 0) })).filter(e => e.name && e.setsList.length > 0);
@@ -122,8 +127,8 @@ window.app = {
     const extra = { prs, prDetails, prsHit: (st.myProfile.prsHit || 0) + newPrs.length, totalVolumeKg: (st.myProfile.totalVolumeKg || 0) + Math.round(vol) };
     extra[isGym ? "gymCount" : "homeCount"] = (st.myProfile[isGym ? "gymCount" : "homeCount"] || 0) + 1;
     const xp = await applyWorkoutRewards(40 + sets * 10 + Math.min(60, Math.floor(vol / 150)) + newPrs.length * 35, extra, newPrs);
-    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: st.trainMode, exercises: valid, prs: newPrs, photo: st.pendingWkPhoto || "", note: $("workoutNote").value.trim(), xpEarned: xp, cheers: [], comments: [], createdAt: serverTimestamp() });
-    st.exerciseRows = [{ name: "", setsList: [{ reps: 12, weight: isGym ? 20 : 0 }] }]; st.pendingWkPhoto = ""; $("wkPhotoPreview").classList.add("hidden"); $("wkPhotoInput").value = ""; $("workoutNote").value = ""; renderTrainBuilder(st); app.switchTab("Feed");
+    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: st.trainMode, exercises: valid, prs: newPrs, note: $("workoutNote").value.trim(), xpEarned: xp, cheers: [], comments: [], createdAt: serverTimestamp() });
+    st.exerciseRows = [{ name: "", setsList: [{ reps: 12, weight: isGym ? 20 : 0 }] }]; $("workoutNote").value = ""; renderTrainBuilder(st); app.switchTab("Feed");
   },
   async logCardio() {
     const activity = $("cardioType").value, dist = Number($("cardioDist").value) || 0, mins = Number($("cardioMins").value) || 0;
@@ -135,7 +140,7 @@ window.app = {
   async deleteWorkout(id) {
     const w = st.myWorkouts.find(x => x.id === id) || st.feedPosts.find(x => x.id === id);
     if (!w || w.uid !== st.currentUser.uid) return;
-    if (!confirm("Delete this post?")) return;
+    if (!confirm("Delete this workout?")) return;
     await deleteDoc(doc(db, "workouts", id));
     if (w.xpEarned > 0) {
       const p = st.myProfile, wk = getWeekKey(), up = { xp: Math.max(0, (p.xp || 0) - w.xpEarned) };
@@ -145,7 +150,7 @@ window.app = {
       else if (w.type === "cardio") up.cardioCount = Math.max(0, (p.cardioCount || 0) - 1);
       await updateDoc(doc(db, "users", st.currentUser.uid), up);
     }
-    showToast("🗑️ Post deleted");
+    showToast("🗑️ Deleted");
   },
   async editName() {
     const n = (prompt("Enter your new Warrior Name:", st.myProfile?.name || "") || "").trim().slice(0, 20);
@@ -172,18 +177,6 @@ window.app = {
   openStory(uid) { renderStoryModal(st, uid); },
   closeStory() { $("storyModal").classList.add("hidden"); },
   async deleteStory(id) { await deleteDoc(doc(db, "workouts", id)); $("storyModal").classList.add("hidden"); showToast("🗑️ Story deleted"); },
-  openPhotoModal() { st.pendingPostPhoto = ""; $("postPhotoPreview").classList.add("hidden"); $("postPhotoCaption").value = ""; $("postPhotoInput").value = ""; $("photoModal").classList.remove("hidden"); },
-  closePhotoModal() { $("photoModal").classList.add("hidden"); },
-  async onPostPhotoPicked(inp) {
-    if (!inp.files?.[0]) return;
-    st.pendingPostPhoto = await compressImage(inp.files[0], 760, 0.65);
-    $("postPhotoPreview").src = st.pendingPostPhoto; $("postPhotoPreview").classList.remove("hidden");
-  },
-  async publishPhotoPost() {
-    if (!st.pendingPostPhoto) return showToast("⚠️ Pick a photo first!");
-    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: "photo", photo: st.pendingPostPhoto, note: $("postPhotoCaption").value.trim(), xpEarned: 0, cheers: [], comments: [], createdAt: serverTimestamp() });
-    $("photoModal").classList.add("hidden"); showToast("📸 Photo posted!");
-  },
   async addWater(ml) {
     const today = getTodayKey(), wk = getWeekKey(), fuel = getTodayFuel(st), next = Math.max(0, fuel.water + ml), goal = st.myProfile.waterGoal || 3000;
     const up = { fuelDate: today, waterToday: next, caloriesToday: fuel.calories, waterBonusClaimed: fuel.waterBonusClaimed };
@@ -243,7 +236,7 @@ window.app = {
     app.setTrainMode(r.type || "gym"); app.switchTab("Train"); showToast(`⚡ Loaded "${r.name}"!`);
   },
   async deleteRoutine(id) { await deleteDoc(doc(db, "routines", id)); showToast("🗑️ Removed"); },
-  setMeFilter(f) { st.meFilter = f; ["all","gym","home","cardio","photo"].forEach(k => $("meF_" + k)?.classList.toggle("active", k === f)); renderMe(st); },
+  setMeFilter(f) { st.meFilter = f; ["all","gym","home","cardio"].forEach(k => $("meF_" + k)?.classList.toggle("active", k === f)); renderMe(st); },
   setMeExercise(k) { st.meExFilter = k; renderMe(st); },
   openPlayer(uid) { renderPlayerModal(st, uid); },
   closePlayer() { $("playerModal").classList.add("hidden"); },
