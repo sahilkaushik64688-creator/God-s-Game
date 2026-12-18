@@ -232,6 +232,11 @@ window.app = {
     await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "global", exercises: r.exercises || [], createdAt: serverTimestamp() });
     app.setPlanScope("global"); showToast("🌍 Plan sent to Global!");
   },
+  async copyPlanPersonal(id) {
+    const r = st.routines.find(x => x.id === id); if (!r) return;
+    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "personal", exercises: r.exercises || [], createdAt: serverTimestamp() });
+    app.setPlanScope("personal"); showToast("📥 Copied to Personal Plans!");
+  },
   startRoutine(id) {
     const r = st.routines.find(x => x.id === id); if (!r) return;
     st.exerciseRows = r.exercises.map(e => ({ name: e.name, setsList: Array.from({ length: Math.max(1, e.sets || 3) }, () => ({ reps: e.reps || 10, weight: 0 })) }));
