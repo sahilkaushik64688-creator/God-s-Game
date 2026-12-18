@@ -8,7 +8,7 @@ import {
 } from "./views.js";
 
 const st = {
-  authMode: "login", trainMode: "gym", rankMode: "weekly", meFilter: "all", meExFilter: "",
+  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "",
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
   exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
   openComments: new Set(), unsubs: [], pendingPostPhoto: "", pendingWkPhoto: ""
@@ -36,7 +36,7 @@ onAuthStateChanged(auth, async (user) => {
     st.myWorkouts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     renderMe(st);
   }));
-  st.unsubs.push(onSnapshot(query(collection(db, "routines"), orderBy("createdAt", "desc"), limit(30)), (s) => {
+  st.unsubs.push(onSnapshot(query(collection(db, "routines"), orderBy("createdAt", "desc"), limit(100)), (s) => {
     st.routines = s.docs.map(d => ({ id: d.id, ...d.data() })); renderRoutines(st);
   }));
 });
@@ -209,15 +209,28 @@ window.app = {
     await updateDoc(doc(db, "workouts", id), { comments: arrayUnion({ uid: st.currentUser.uid, name: st.myProfile.name, text: txt, at: Date.now() }) });
   },
   setRankMode(m) { st.rankMode = m; $("rankWeekly").classList.toggle("active", m === "weekly"); $("rankAll").classList.toggle("active", m === "alltime"); renderRanks(st); },
-  toggleRoutineForm() { $("routineForm").classList.toggle("hidden"); if (!st.rtExRows.length) { st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st); } },
+  setPlanScope(s) {
+    st.planScope = s; $("planGlobal").classList.toggle("active", s === "global"); $("planPersonal").classList.toggle("active", s === "personal"); renderRoutines(st);
+  },
+  toggleRoutineForm() {
+    $("routineForm").classList.toggle("hidden"); $("rtScope").value = st.planScope;
+    if (!st.rtExRows.length) { st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st); }
+  },
   addRoutineExRow() { st.rtExRows.push({ name: "", sets: 3, reps: 10 }); renderRtFormRows(st); },
   updateRtEx(i, k, v) { st.rtExRows[i][k] = v; },
   removeRtEx(i) { st.rtExRows.splice(i, 1); renderRtFormRows(st); },
   async saveRoutine() {
-    const name = $("rtName").value.trim(), type = $("rtType").value, valid = st.rtExRows.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: Number(e.sets) || 3, reps: Number(e.reps) || 10 }));
-    if (!name || !valid.length) return showToast("⚠️ Add routine name & exercise!");
-    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name, type, exercises: valid, createdAt: serverTimestamp() });
-    $("rtName").value = ""; st.rtExRows = []; $("routineForm").classList.add("hidden"); showToast("📋 Routine shared!");
+    const name = $("rtName").value.trim(), type = $("rtType").value, scope = $("rtScope").value;
+    const valid = st.rtExRows.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: Number(e.sets) || 3, reps: Number(e.reps) || 10 }));
+    if (!name || !valid.length) return showToast("⚠️ Add plan name & exercise!");
+    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name, type, scope, exercises: valid, createdAt: serverTimestamp() });
+    $("rtName").value = ""; st.rtExRows = []; $("routineForm").classList.add("hidden"); app.setPlanScope(scope);
+    showToast(scope === "personal" ? "🔒 Saved to Personal Plans!" : "🌍 Shared to Global Plans!");
+  },
+  async sharePlanGlobal(id) {
+    const r = st.routines.find(x => x.id === id); if (!r) return;
+    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "global", exercises: r.exercises || [], createdAt: serverTimestamp() });
+    app.setPlanScope("global"); showToast("🌍 Plan sent to Global!");
   },
   startRoutine(id) {
     const r = st.routines.find(x => x.id === id); if (!r) return;
