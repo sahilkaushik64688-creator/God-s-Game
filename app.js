@@ -8,7 +8,7 @@ import {
 } from "./views.js";
 
 const st = {
-  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "",
+  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d",
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
   exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
   openComments: new Set(), unsubs: []
@@ -238,6 +238,7 @@ window.app = {
   async deleteRoutine(id) { await deleteDoc(doc(db, "routines", id)); showToast("🗑️ Removed"); },
   setMeFilter(f) { st.meFilter = f; ["all","gym","home","cardio"].forEach(k => $("meF_" + k)?.classList.toggle("active", k === f)); renderMe(st); },
   setMeExercise(k) { st.meExFilter = k; renderMe(st); },
+  setGraphRange(r) { st.graphRange = r; renderMe(st); },
   openPlayer(uid) { renderPlayerModal(st, uid); },
   closePlayer() { $("playerModal").classList.add("hidden"); },
   closeCeleb() { $("celebModal").classList.add("hidden"); }
