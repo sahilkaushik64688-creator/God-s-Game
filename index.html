@@ -12,6 +12,8 @@
 </head>
 <body>
 <div id="toast" class="toast hidden"></div>
+<input id="dpInput" type="file" accept="image/*" class="hidden" onchange="app.onDpPicked(this)" />
+<input id="storyInput" type="file" accept="image/*" class="hidden" onchange="app.onStoryPicked(this)" />
 
 <div id="authScreen" class="auth-wrap">
   <div class="logo-title">⚔️ GOD'S GAME</div>
@@ -36,12 +38,16 @@
   <div class="hud">
     <div class="hud-inner">
       <div class="hud-top">
-        <div>
-          <div class="player-name" id="hudName">Warrior</div>
-          <span class="title-badge" id="hudTitle">Awakened Rookie</span>
+        <div class="hud-left" onclick="app.switchTab('Me')" style="cursor:pointer;">
+          <div id="hudAvatar"></div>
+          <div style="min-width:0;">
+            <div class="player-name" id="hudName">Warrior</div>
+            <span class="title-badge" id="hudTitle">Awakened Rookie</span>
+          </div>
         </div>
         <div class="hud-stats">
           <div class="pill" id="hudStreak">🔥 0d</div>
+          <div class="pill" id="hudTier">🥉 Bronze</div>
           <div class="pill" style="color:var(--cyan)" id="hudLevel">Lv. 1</div>
           <button class="btn btn-ghost btn-sm" onclick="app.logout()" title="Logout">↪</button>
         </div>
@@ -56,9 +62,17 @@
 
   <div class="container">
     <section id="tabFeed">
-      <div class="card">
-        <div class="card-title"><span>⚡ Active Today</span><span class="muted" id="todayDateLabel"></span></div>
-        <div id="todayStrip" class="today-strip"><span class="muted">No one has logged today yet — be first!</span></div>
+      <div class="card" style="padding:10px 12px;">
+        <div id="storyStrip" class="story-strip"></div>
+      </div>
+      <div class="quick-bar">
+        <button onclick="app.openPhotoModal()">📸 Post Photo</button>
+        <button onclick="app.pickStory()">⚡ + Story</button>
+        <button onclick="app.switchTab('Train')">💪 Workout</button>
+      </div>
+      <div class="card" style="padding:10px 14px;">
+        <div class="card-title" style="margin-bottom:6px;"><span>⚡ Active Today</span><span class="muted" id="todayDateLabel"></span></div>
+        <div id="todayStrip" class="story-strip" style="padding-bottom:2px;"><span class="muted">Be the first to train today!</span></div>
       </div>
       <div id="feedList"></div>
     </section>
@@ -70,14 +84,16 @@
         <button id="modeCardio" onclick="app.setTrainMode('cardio')">🏃 Cardio</button>
       </div>
       <div id="strengthBox" class="card">
-        <div class="card-title">
-          <span id="strengthTitle">🏋️ Log Gym Workout</span>
-          <span class="muted">Set-by-Set + PR Bonus</span>
-        </div>
+        <div class="card-title"><span id="strengthTitle">🏋️ Log Gym Workout</span><span class="muted">Set-by-Set + PR</span></div>
         <div id="quickChips" class="chip-wrap"></div>
         <div id="exerciseRows"></div>
         <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="app.addExerciseRow()">+ Add Exercise</button>
-        <input id="workoutNote" type="text" placeholder="Optional note (e.g. Felt super strong!)" />
+        <input id="workoutNote" type="text" placeholder="Optional note (e.g. Heavy chest day!)" />
+        <label class="btn btn-ghost" style="display:block;text-align:center;margin-bottom:10px;font-size:13px;">
+          📷 Attach Gym Photo (Optional)
+          <input id="wkPhotoInput" type="file" accept="image/*" class="hidden" onchange="app.onWkPhotoPicked(this)" />
+        </label>
+        <img id="wkPhotoPreview" class="feed-photo hidden" style="margin-bottom:10px;" />
         <button class="btn btn-primary" onclick="app.logWorkout()">Complete & Claim XP ⚡</button>
       </div>
       <div id="cardioBox" class="card hidden">
@@ -137,10 +153,7 @@
         <button id="rankAll" onclick="app.setRankMode('alltime')">👑 All-Time</button>
       </div>
       <div class="card">
-        <div class="card-title">
-          <span id="rankHeading">Weekly Leaderboard</span>
-          <span class="muted" id="weekLabel"></span>
-        </div>
+        <div class="card-title"><span id="rankHeading">Weekly Leaderboard</span><span class="muted" id="weekLabel"></span></div>
         <div id="rankList"></div>
       </div>
     </section>
@@ -150,10 +163,7 @@
       <div id="routineForm" class="card hidden">
         <div class="card-title"><span>📋 Share Squad Routine</span></div>
         <input id="rtName" type="text" placeholder="Routine Name (e.g. Demon Push Day)" />
-        <select id="rtType">
-          <option value="gym">🏋️ Gym Routine</option>
-          <option value="home">🏠 Home Routine</option>
-        </select>
+        <select id="rtType"><option value="gym">🏋️ Gym Routine</option><option value="home">🏠 Home Routine</option></select>
         <div id="rtExList"></div>
         <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="app.addRoutineExRow()">+ Add Exercise</button>
         <button class="btn btn-primary" onclick="app.saveRoutine()">Publish to Squad</button>
@@ -163,6 +173,10 @@
 
     <section id="tabMe" class="hidden">
       <div id="meStatsCard" class="card"></div>
+      <div class="card">
+        <div class="card-title"><span>📅 30-Day Activity</span><span class="muted" id="meCalCount">0 / 30 days</span></div>
+        <div id="meCalendar" class="cal-grid"></div>
+      </div>
       <div class="card">
         <div class="card-title"><span>📈 Exercise Progress & PRs</span><span class="muted">Beat your record!</span></div>
         <select id="meExSelect" onchange="app.setMeExercise(this.value)"></select>
@@ -181,8 +195,30 @@
     </section>
   </div>
 
+  <!-- MODALS -->
+  <div id="photoModal" class="modal-bg hidden" onclick="if(event.target===this)app.closePhotoModal()">
+    <div class="modal-card">
+      <div class="card-title"><span>📸 Share Photo with Squad</span><button class="btn btn-ghost btn-sm" onclick="app.closePhotoModal()">✕</button></div>
+      <label class="btn btn-ghost" style="display:block;text-align:center;margin-bottom:10px;">
+        Choose Photo from Gallery / Camera
+        <input id="postPhotoInput" type="file" accept="image/*" class="hidden" onchange="app.onPostPhotoPicked(this)" />
+      </label>
+      <img id="postPhotoPreview" class="feed-photo hidden" style="margin-bottom:10px;" />
+      <input id="postPhotoCaption" type="text" placeholder="Write a caption (e.g. Post-workout pump!)" />
+      <button class="btn btn-primary" onclick="app.publishPhotoPost()">Post to Feed 🚀</button>
+    </div>
+  </div>
+
+  <div id="storyModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeStory()">
+    <div class="story-modal" id="storyModalBody"></div>
+  </div>
+
   <div id="playerModal" class="modal-bg hidden" onclick="if(event.target===this)app.closePlayer()">
     <div class="modal-card" id="playerModalBody"></div>
+  </div>
+
+  <div id="celebModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeCeleb()">
+    <div class="modal-card celeb-card" id="celebModalBody"></div>
   </div>
 
   <nav class="nav">
@@ -197,4 +233,4 @@
 
 <script type="module" src="app.js"></script>
 </body>
-  </html>
+          </html>
