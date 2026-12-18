@@ -15,7 +15,14 @@
 <input id="dpInput" type="file" accept="image/*" class="hidden" onchange="app.onDpPicked(this)" />
 <input id="storyInput" type="file" accept="image/*" class="hidden" onchange="app.onStoryPicked(this)" />
 
-<div id="authScreen" class="auth-wrap">
+<!-- SMOOTH SPLASH SCREEN (Stops login screen flash!) -->
+<div id="splashScreen" class="auth-wrap" style="text-align:center;">
+  <div class="logo-title" style="font-size:32px;margin-bottom:8px;">⚔️ GOD'S GAME</div>
+  <div class="muted" style="font-size:12px;letter-spacing:1.5px;color:#38bdf8;font-weight:800;">ENTERING ARENA...</div>
+</div>
+
+<!-- LOGIN / JOIN SCREEN (Hidden by default) -->
+<div id="authScreen" class="auth-wrap hidden">
   <div class="logo-title">⚔️ GOD'S GAME</div>
   <div class="subtitle">Private Squad Fitness RPG • Invite Only</div>
   <div class="card">
@@ -227,6 +234,6 @@
   </nav>
 </div>
 
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
-            </html>
+    </html>
