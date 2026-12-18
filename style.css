@@ -51,14 +51,12 @@ input:focus,select:focus { border-color:#38bdf8; }
 .tag-gym { background:rgba(56,189,248,0.16); color:#38bdf8; }
 .tag-home { background:rgba(168,85,247,0.18); color:var(--purple); }
 .tag-cardio { background:rgba(34,211,238,0.16); color:var(--cyan); }
-.tag-photo { background:rgba(34,197,94,0.18); color:var(--green); }
 .pr-badge { display:inline-block; background:rgba(37,99,235,0.25); color:#60a5fa; border:1px solid rgba(56,189,248,0.45); font-size:11px; font-weight:800; padding:2px 7px; border-radius:6px; margin-top:6px; }
 .ex-line { font-size:13px; color:#dbe2f0; padding:4px 0; border-bottom:1px dashed #23304d; }
 .ex-line:last-child { border-bottom:none; }
 .post-actions { display:flex; gap:8px; margin-top:10px; align-items:center; }
 .cheer-btn { background:var(--card2); border:1px solid var(--border); color:var(--text); padding:6px 11px; border-radius:999px; font-size:12px; font-weight:700; cursor:pointer; }
 .cheer-btn.cheered { border-color:#38bdf8; background:rgba(56,189,248,0.18); color:#38bdf8; }
-.cheer-btn.liked { border-color:#f43f5e; background:rgba(244,63,94,0.18); color:#fb7185; }
 .comment-box { margin-top:10px; padding-top:8px; border-top:1px solid var(--border); }
 .comment-item { font-size:12px; margin-bottom:5px; color:#d5dce8; }
 .prog-bg { height:12px; background:var(--card2); border-radius:999px; overflow:hidden; margin:8px 0; }
@@ -99,3 +97,11 @@ input:focus,select:focus { border-color:#38bdf8; }
 @keyframes popIn { from{transform:scale(0.8);opacity:0;} to{transform:scale(1);opacity:1;} }
 .celeb-card { text-align:center; animation:popIn 0.28s ease-out; box-shadow:0 0 32px rgba(56,189,248,0.45); }
 .celeb-ico { font-size:52px; margin-bottom:6px; }
+.badge-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:8px; }
+.ach-badge { background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:7px 9px; display:flex; align-items:center; gap:8px; opacity:0.4; font-size:11px; }
+.ach-badge.on { opacity:1; border-color:#38bdf8; background:rgba(56,189,248,0.13); box-shadow:0 0 10px rgba(56,189,248,0.2); }
+.chart-box { background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:10px 8px 6px; margin:8px 0; }
+.trend-up { background:rgba(34,197,94,0.16); color:#4ade80; border:1px solid rgba(34,197,94,0.4); }
+.trend-down { background:rgba(248,113,113,0.16); color:#f87171; border:1px solid rgba(248,113,113,0.4); }
+.trend-flat { background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); }
+.trend-pill { display:inline-block; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; margin-bottom:6px; }
