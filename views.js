@@ -39,23 +39,20 @@ export function renderFeed(st) {
   const active = st.allUsers.filter(u => u.lastWorkoutDate === today);
   $("todayStrip").innerHTML = active.length ? active.map(u => `<div class="story-item" style="width:58px;" onclick="app.openPlayer('${u.uid}')">${avatarHtml(u, 42)}<div class="story-name" style="margin-top:3px;">${esc(u.name)}</div></div>`).join("") : `<span class="muted">No one has trained today yet — be first!</span>`;
 
-  const posts = st.feedPosts.filter(p => p.type !== "story");
-  if (!posts.length) { $("feedList").innerHTML = `<div class="card muted" style="text-align:center;">No posts yet. Share a photo or log a workout!</div>`; return; }
+  const posts = st.feedPosts.filter(p => p.type !== "story" && p.type !== "photo");
+  if (!posts.length) { $("feedList").innerHTML = `<div class="card muted" style="text-align:center;">No workouts logged yet. Tap <b>Log Workout</b> to start!</div>`; return; }
   $("feedList").innerHTML = posts.map(p => {
     const u = byId[p.uid] || { name: p.userName || "Warrior", xp: 0 }, lv = getLevelInfo(u.xp || 0).level, tier = getRankTier(lv);
     const cheers = p.cheers || [], cheered = cheers.includes(st.currentUser?.uid), cmts = p.comments || [];
-    const isPhoto = p.type === "photo";
-    const tagCls = p.type === "gym" ? "tag-gym" : p.type === "home" ? "tag-home" : p.type === "cardio" ? "tag-cardio" : "tag-photo";
-    let det = "";
-    if (p.type === "cardio") det = `<div class="ex-line">🏃 <b>${esc(p.activity)}</b> — ${p.distance} km in ${p.duration} mins</div>`;
-    else if (!isPhoto) det = (p.exercises || []).map(e => `<div class="ex-line">• <b>${esc(e.name)}</b>: ${formatEx(e, p.type === "gym")}</div>`).join("");
+    const tagCls = p.type === "gym" ? "tag-gym" : p.type === "home" ? "tag-home" : "tag-cardio";
+    const det = p.type === "cardio"
+      ? `<div class="ex-line">🏃 <b>${esc(p.activity)}</b> — ${p.distance} km in ${p.duration} mins</div>`
+      : (p.exercises || []).map(e => `<div class="ex-line">• <b>${esc(e.name)}</b>: ${formatEx(e, p.type === "gym")}</div>`).join("");
     const photo = p.photo ? `<img class="feed-photo" src="${p.photo}" ondblclick="app.toggleCheer('${p.id}')" />` : "";
     const pr = (p.prs && p.prs.length) ? `<div class="pr-badge">🏆 NEW PR: ${p.prs.map(esc).join(", ")}</div>` : "";
-    const note = p.note ? `<div style="font-size:13px;margin-top:6px;color:#e2e8f5;">${isPhoto ? esc(p.note) : `"${esc(p.note)}"`}</div>` : "";
-    const likeLbl = isPhoto ? `❤️ Like (${cheers.length})` : `🔥 Cheer (${cheers.length})`;
-    const likeCls = cheered ? (isPhoto ? "liked" : "cheered") : "";
+    const note = p.note ? `<div style="font-size:13px;margin-top:6px;color:#e2e8f5;">"${esc(p.note)}"</div>` : "";
     const delBtn = p.uid === st.currentUser?.uid ? `<button class="cheer-btn" style="margin-left:auto;color:var(--fire);" onclick="app.deleteWorkout('${p.id}')">🗑️</button>` : "";
-    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div style="display:flex;align-items:center;gap:9px;">${avatarHtml(u, 38)}<div><div style="font-weight:900;font-size:14px;"><span class="clickable" onclick="app.openPlayer('${p.uid}')">${esc(u.name)}</span> <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;">${esc(titles[p.uid]||"Warrior")} • ${formatTime(p.createdAt)}</div></div></div><div style="text-align:right;"><span class="tag ${tagCls}">${esc(p.type)}</span>${p.xpEarned ? `<div style="font-size:11px;font-weight:900;color:var(--cyan);margin-top:2px;">+${p.xpEarned} XP</div>` : ""}</div></div>${det}${photo}${pr}${note}<div class="post-actions"><button class="cheer-btn ${likeCls}" onclick="app.toggleCheer('${p.id}')">${likeLbl}</button><button class="cheer-btn" onclick="app.toggleComments('${p.id}')">💬 (${cmts.length})</button>${delBtn}</div><div class="comment-box ${st.openComments.has(p.id)?"":"hidden"}">${cmts.map(c=>`<div class="comment-item"><b>${esc(c.name)}:</b> ${esc(c.text)}</div>`).join("")}<div class="row" style="margin-top:6px;"><input id="cmt_${p.id}" type="text" placeholder="Write a comment..." style="margin:0;padding:8px;" /><button class="btn btn-primary btn-sm" onclick="app.addComment('${p.id}')">Send</button></div></div></div>`;
+    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div style="display:flex;align-items:center;gap:9px;">${avatarHtml(u, 38)}<div><div style="font-weight:900;font-size:14px;"><span class="clickable" onclick="app.openPlayer('${p.uid}')">${esc(u.name)}</span> <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;">${esc(titles[p.uid]||"Warrior")} • ${formatTime(p.createdAt)}</div></div></div><div style="text-align:right;"><span class="tag ${tagCls}">${esc(p.type)}</span>${p.xpEarned ? `<div style="font-size:11px;font-weight:900;color:var(--cyan);margin-top:2px;">+${p.xpEarned} XP</div>` : ""}</div></div>${det}${photo}${pr}${note}<div class="post-actions"><button class="cheer-btn ${cheered?"cheered":""}" onclick="app.toggleCheer('${p.id}')">🔥 Cheer (${cheers.length})</button><button class="cheer-btn" onclick="app.toggleComments('${p.id}')">💬 (${cmts.length})</button>${delBtn}</div><div class="comment-box ${st.openComments.has(p.id)?"":"hidden"}">${cmts.map(c=>`<div class="comment-item"><b>${esc(c.name)}:</b> ${esc(c.text)}</div>`).join("")}<div class="row" style="margin-top:6px;"><input id="cmt_${p.id}" type="text" placeholder="Write a comment..." style="margin:0;padding:8px;" /><button class="btn btn-primary btn-sm" onclick="app.addComment('${p.id}')">Send</button></div></div></div>`;
   }).join("");
 }
 
@@ -119,7 +116,7 @@ export function renderRoutines(st) {
 export function renderMe(st) {
   const p = st.myProfile; if (!p) return;
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(p.xp || 0).level, tier = getRankTier(lv);
-  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.editName()" title="Edit Name">✏️</button><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div>`;
+  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button><button class="btn btn-ghost btn-sm" onclick="app.openSettings()" title="Settings">⚙️</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div>`;
 
   const dayCounts = {};
   st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => {
@@ -158,9 +155,9 @@ export function renderMe(st) {
     $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best Weight: <b style="color:var(--gold)">${bestW} kg</b></span><span>Max Reps: <b style="color:var(--cyan)">${bestR}</b></span></div>${cur.sessions.slice(0, 10).map(s => `<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex, s.isGym)}</div>`).join("")}`;
   }
 
-  const mine = st.myWorkouts.filter(w => w.type !== "story" && (st.meFilter === "all" || w.type === st.meFilter));
+  const mine = st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo" && (st.meFilter === "all" || w.type === st.meFilter));
   $("meHistoryList").innerHTML = mine.length ? mine.map(w => {
-    const det = w.type === "cardio" ? `🏃 ${esc(w.activity)} ${w.distance}km (${w.duration}m)` : w.type === "photo" ? `📸 Photo: ${esc(w.note || "No caption")}` : (w.exercises||[]).map(e=>`<div>• <b>${esc(e.name)}</b>: ${formatEx(e, w.type==="gym")}</div>`).join("");
+    const det = w.type === "cardio" ? `🏃 ${esc(w.activity)} ${w.distance}km (${w.duration}m)` : (w.exercises||[]).map(e=>`<div>• <b>${esc(e.name)}</b>: ${formatEx(e, w.type==="gym")}</div>`).join("");
     return `<div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span class="muted">${formatTime(w.createdAt)} • +${w.xpEarned||0} XP</span><button class="btn btn-danger btn-sm" onclick="app.deleteWorkout('${w.id}')">🗑️</button></div><div style="font-size:13px;">${det}</div></div>`;
   }).join("") : `<div class="muted">Nothing logged in this category yet.</div>`;
 }
