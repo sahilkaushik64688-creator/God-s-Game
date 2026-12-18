@@ -49,7 +49,6 @@
           <div class="pill" id="hudStreak">🔥 0d</div>
           <div class="pill" id="hudTier">🥉 Bronze</div>
           <div class="pill" style="color:var(--cyan)" id="hudLevel">Lv. 1</div>
-          <button class="btn btn-ghost btn-sm" onclick="app.logout()" title="Logout">↪</button>
         </div>
       </div>
       <div class="xp-bar-bg"><div class="xp-bar-fill" id="hudXpFill"></div></div>
@@ -88,11 +87,6 @@
         <div id="exerciseRows"></div>
         <button class="btn btn-ghost" style="margin-bottom:10px;" onclick="app.addExerciseRow()">+ Add Exercise</button>
         <input id="workoutNote" type="text" placeholder="Optional note (e.g. Heavy chest day!)" />
-        <label class="btn btn-ghost" style="display:block;text-align:center;margin-bottom:10px;font-size:13px;">
-          📷 Attach Gym Photo (Optional)
-          <input id="wkPhotoInput" type="file" accept="image/*" class="hidden" onchange="app.onWkPhotoPicked(this)" />
-        </label>
-        <img id="wkPhotoPreview" class="feed-photo hidden" style="margin-bottom:10px;" />
         <button class="btn btn-primary" onclick="app.logWorkout()">Complete & Claim XP ⚡</button>
       </div>
       <div id="cardioBox" class="card hidden">
@@ -201,6 +195,16 @@
     </section>
   </div>
 
+  <div id="settingsModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeSettings()">
+    <div class="modal-card">
+      <div class="card-title"><span>⚙️ Settings</span><button class="btn btn-ghost btn-sm" onclick="app.closeSettings()">✕</button></div>
+      <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="app.closeSettings();app.editName()">✏️ Change Warrior Name</button>
+      <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="app.closeSettings();app.pickDp()">📷 Change Profile DP</button>
+      <button class="btn btn-ghost" style="margin-bottom:14px;" onclick="app.copyInvite()">🔑 Copy Squad Invite Code</button>
+      <button class="btn btn-danger" onclick="app.logout()">🚪 Logout</button>
+    </div>
+  </div>
+
   <div id="storyModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeStory()">
     <div class="story-modal" id="storyModalBody"></div>
   </div>
@@ -225,4 +229,4 @@
 
 <script type="module" src="app.js"></script>
 </body>
-</html>                                                                            </html>
+            </html>
