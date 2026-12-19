@@ -9,25 +9,18 @@ import {
 } from "./views.js";
 
 const st = {
-  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "", editRoutineId: "", calOffset: 0,
+  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "", editRoutineId: "", calOffset: 0, viewPlayerUid: "", playerCalOffset: 0,
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
-  exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
-  openComments: new Set(), unsubs: []
+  exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [], openComments: new Set(), unsubs: []
 };
 
 onAuthStateChanged(auth, async (user) => {
   st.unsubs.forEach(u => u()); st.unsubs = [];
   $("splashScreen")?.classList.add("hidden");
-  if (!user) {
-    st.currentUser = null; st.myProfile = null;
-    $("authScreen").classList.remove("hidden"); $("mainApp").classList.add("hidden"); return;
-  }
+  if (!user) { st.currentUser = null; st.myProfile = null; $("authScreen").classList.remove("hidden"); $("mainApp").classList.add("hidden"); return; }
   st.currentUser = user;
   const snap = await getDoc(doc(db, "users", user.uid));
-  if (!snap.exists()) {
-    $("authErr").textContent = "Account missing squad profile.";
-    $("authScreen").classList.remove("hidden"); await signOut(auth); return;
-  }
+  if (!snap.exists()) { $("authErr").textContent = "Account missing squad profile."; $("authScreen").classList.remove("hidden"); await signOut(auth); return; }
   $("authScreen").classList.add("hidden"); $("mainApp").classList.remove("hidden");
   st.unsubs.push(onSnapshot(collection(db, "users"), (s) => {
     st.allUsers = s.docs.map(d => ({ uid: d.id, ...d.data() }));
@@ -52,9 +45,11 @@ async function applyWorkoutRewards(baseXp, extra = {}, newPrs = []) {
   if (p.lastWorkoutDate !== today) streak = p.lastWorkoutDate === yest ? streak + 1 : 1;
   const earned = Math.round(baseXp * (1 + Math.min(streak * 0.05, 0.5)));
   const oldLv = getLevelInfo(p.xp || 0).level, newXp = (p.xp || 0) + earned, newLv = getLevelInfo(newXp).level, tier = getRankTier(newLv);
+  const workoutDays = { ...(p.workoutDays || {}) };
+  workoutDays[today] = (workoutDays[today] || 0) + 1;
   await updateDoc(doc(db, "users", st.currentUser.uid), {
     xp: newXp, weeklyXp: (p.weekKey === wk ? (p.weeklyXp || 0) : 0) + earned, weekKey: wk,
-    streak, bestStreak: Math.max(p.bestStreak || 0, streak), lastWorkoutDate: today, ...extra
+    streak, bestStreak: Math.max(p.bestStreak || 0, streak), lastWorkoutDate: today, workoutDays, ...extra
   });
   if (newLv > oldLv && newPrs.length) showCelebration("🎉🏆", "LEVEL UP + NEW PR!", `Level <b>${newLv} (${tier.icon} ${tier.name})</b> + PR: <b>${newPrs.join(", ")}</b>!<br>+${earned} XP`);
   else if (newLv > oldLv) showCelebration("⚡🎉", `LEVEL ${newLv} UNLOCKED!`, `Rank Tier: <b>${tier.icon} ${tier.name}</b><br>+${earned} XP Earned!`);
@@ -80,7 +75,7 @@ window.app = {
         await setDoc(doc(db, "users", cred.user.uid), {
           name, email, inviteCode: code, xp: 0, weeklyXp: 0, weekKey: getWeekKey(), streak: 0, bestStreak: 0,
           lastWorkoutDate: "", gymCount: 0, homeCount: 0, cardioCount: 0, totalVolumeKg: 0, totalCardioKm: 0,
-          prsHit: 0, waterGoalsHit: 0, cheersGiven: 0, waterGoal: 3000, calGoal: 2200, prs: {}, prDetails: {}, dp: "", restDays: {}
+          prsHit: 0, waterGoalsHit: 0, cheersGiven: 0, waterGoal: 3000, calGoal: 2200, prs: {}, prDetails: {}, dp: "", restDays: {}, workoutDays: {}
         });
       }
     } catch (e) {
@@ -146,14 +141,19 @@ window.app = {
     const w = st.myWorkouts.find(x => x.id === id) || st.feedPosts.find(x => x.id === id);
     if (!w || w.uid !== st.currentUser.uid || !confirm("Delete this workout?")) return;
     await deleteDoc(doc(db, "workouts", id));
+    const p = st.myProfile, wk = getWeekKey(), up = {};
     if (w.xpEarned > 0) {
-      const p = st.myProfile, wk = getWeekKey(), up = { xp: Math.max(0, (p.xp || 0) - w.xpEarned) };
+      up.xp = Math.max(0, (p.xp || 0) - w.xpEarned);
       if (p.weekKey === wk) up.weeklyXp = Math.max(0, (p.weeklyXp || 0) - w.xpEarned);
       if (w.type === "gym") up.gymCount = Math.max(0, (p.gymCount || 0) - 1);
       else if (w.type === "home") up.homeCount = Math.max(0, (p.homeCount || 0) - 1);
       else if (w.type === "cardio") up.cardioCount = Math.max(0, (p.cardioCount || 0) - 1);
-      await updateDoc(doc(db, "users", st.currentUser.uid), up);
     }
+    if (w.createdAt?.toDate && p.workoutDays) {
+      const dk = getTodayKey(w.createdAt.toDate()), wd = { ...p.workoutDays };
+      if (wd[dk]) { if (wd[dk] <= 1) delete wd[dk]; else wd[dk] -= 1; up.workoutDays = wd; }
+    }
+    if (Object.keys(up).length) await updateDoc(doc(db, "users", st.currentUser.uid), up);
     showToast("🗑️ Deleted");
   },
   async editName() {
@@ -177,9 +177,11 @@ window.app = {
   closeStory() { $("storyModal").classList.add("hidden"); },
   async deleteStory(id) { await deleteDoc(doc(db, "workouts", id)); $("storyModal").classList.add("hidden"); showToast("🗑️ Story deleted"); },
   moveCalMonth(d) { st.calOffset = (st.calOffset || 0) + d; renderMe(st); },
+  movePlayerCal(d) { st.playerCalOffset = (st.playerCalOffset || 0) + d; renderPlayerModal(st, st.viewPlayerUid); },
   async toggleRestDay(k) {
     const worked = st.myWorkouts.some(w => w.type !== "story" && w.type !== "photo" && w.createdAt?.toDate && getTodayKey(w.createdAt.toDate()) === k) || st.myProfile?.lastWorkoutDate === k;
     if (worked) return showToast("🟢 You worked out on " + k + "!");
+    if (k < getTodayKey()) return showToast("🔒 Past days are locked!");
     const rest = { ...(st.myProfile?.restDays || {}) }, added = !rest[k];
     if (added) rest[k] = true; else delete rest[k];
     await updateDoc(doc(db, "users", st.currentUser.uid), { restDays: rest });
@@ -211,27 +213,20 @@ window.app = {
   },
   setRankMode(m) { st.rankMode = m; $("rankWeekly").classList.toggle("active", m === "weekly"); $("rankAll").classList.toggle("active", m === "alltime"); renderRanks(st); },
   setPlanScope(s) { st.planScope = s; $("planGlobal").classList.toggle("active", s === "global"); $("planPersonal").classList.toggle("active", s === "personal"); renderRoutines(st); },
-  closeRoutineForm() {
-    st.editRoutineId = ""; $("rtName").value = ""; if ($("rtDay")) $("rtDay").value = "";
-    st.rtExRows = []; if ($("rtFormTitle")) $("rtFormTitle").textContent = "📋 New Workout Plan";
-    $("routineForm").classList.add("hidden");
-  },
+  closeRoutineForm() { st.editRoutineId = ""; $("rtName").value = ""; if ($("rtDay")) $("rtDay").value = ""; st.rtExRows = []; if ($("rtFormTitle")) $("rtFormTitle").textContent = "📋 New Workout Plan"; $("routineForm").classList.add("hidden"); },
   toggleRoutineForm() {
     if (!$("routineForm").classList.contains("hidden")) return app.closeRoutineForm();
     st.editRoutineId = ""; if ($("rtFormTitle")) $("rtFormTitle").textContent = "📋 New Workout Plan";
     $("rtName").value = ""; $("rtScope").value = st.planScope; if ($("rtDay")) $("rtDay").value = "";
-    st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st);
-    $("routineForm").classList.remove("hidden");
+    st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st); $("routineForm").classList.remove("hidden");
   },
   editRoutine(id) {
     const r = st.routines.find(x => x.id === id); if (!r || r.uid !== st.currentUser?.uid) return;
     st.editRoutineId = id; if ($("rtFormTitle")) $("rtFormTitle").textContent = "✏️ Edit Workout Plan";
-    $("rtName").value = r.name || ""; $("rtType").value = r.type || "gym"; $("rtScope").value = r.scope || "global";
-    if ($("rtDay")) $("rtDay").value = r.dayName || "";
+    $("rtName").value = r.name || ""; $("rtType").value = r.type || "gym"; $("rtScope").value = r.scope || "global"; if ($("rtDay")) $("rtDay").value = r.dayName || "";
     st.rtExRows = (r.exercises || []).map(e => ({ name: e.name || "", sets: e.sets || 3, reps: e.reps || 10 }));
     if (!st.rtExRows.length) st.rtExRows = [{ name: "", sets: 3, reps: 10 }];
-    renderRtFormRows(st); $("routineForm").classList.remove("hidden");
-    $("routineForm").scrollIntoView({ behavior: "smooth", block: "start" });
+    renderRtFormRows(st); $("routineForm").classList.remove("hidden"); $("routineForm").scrollIntoView({ behavior: "smooth", block: "start" });
   },
   addRoutineExRow() { st.rtExRows.push({ name: "", sets: 3, reps: 10 }); renderRtFormRows(st); },
   updateRtEx(i, k, v) { st.rtExRows[i][k] = v; },
@@ -266,7 +261,7 @@ window.app = {
   setMeDay(d) { st.meDay = d; renderMe(st); },
   setMeExercise(k) { st.meExFilter = k; renderMe(st); },
   setGraphRange(r) { st.graphRange = r; renderMe(st); },
-  openPlayer(uid) { renderPlayerModal(st, uid); },
+  openPlayer(uid) { st.viewPlayerUid = uid; st.playerCalOffset = 0; renderPlayerModal(st, uid); },
   closePlayer() { $("playerModal").classList.add("hidden"); },
   closeCeleb() { $("celebModal").classList.add("hidden"); }
 };
