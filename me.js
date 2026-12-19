@@ -9,6 +9,38 @@ export function getDayIdx(w) {
   return d ? d.getDay() : -1;
 }
 
+export function buildMonthCal(counts, rest, lastDate, off = 0, readOnly = false) {
+  const todayKey = getTodayKey();
+  const allKeys = [...Object.keys(counts || {}), ...Object.keys(rest || {})];
+  if (lastDate) allKeys.push(lastDate);
+  allKeys.sort();
+  const startKey = allKeys[0] || todayKey;
+  const view = new Date(new Date().getFullYear(), new Date().getMonth() + off, 1);
+  const y = view.getFullYear(), m = view.getMonth();
+  const mLbl = view.toLocaleString("en-US", { month: "long", year: "numeric" });
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInM = new Date(y, m + 1, 0).getDate();
+  const navFn = readOnly ? "app.movePlayerCal" : "app.moveCalMonth";
+  let doneC = 0, restC = 0, missC = 0;
+  let html = `<div class="cal-nav"><button class="btn btn-ghost btn-sm" onclick="${navFn}(-1)">◀</button><b style="font-size:14px;color:#38bdf8;">${mLbl}</b><button class="btn btn-ghost btn-sm" onclick="${navFn}(1)">▶</button></div>`;
+  html += ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="cal-head">${d}</div>`).join("");
+  for (let i = 0; i < firstDow; i++) html += `<div class="cal-day empty"></div>`;
+  for (let day = 1; day <= daysInM; day++) {
+    const k = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const c = (counts && counts[k]) || 0, isR = !!(rest && rest[k]);
+    let cls = "";
+    if (c > 0) { cls = c >= 2 ? "done2" : "done"; doneC++; }
+    else if (isR) { cls = "rest"; restC++; }
+    else if (k < todayKey && k >= startKey) { cls = "miss"; missC++; }
+    if (k === todayKey) cls += " today";
+    const clk = readOnly ? `style="cursor:default;"` : `onclick="app.toggleRestDay('${k}')"`;
+    html += `<div class="cal-day ${cls}" ${clk}>${day}</div>`;
+  }
+  html += `<div style="grid-column:1 / -1;text-align:center;font-size:11px;margin-top:6px;">🟢 <b>${doneC}</b> Done &nbsp;•&nbsp; 🟡 <b>${restC}</b> Rest &nbsp;•&nbsp; 🔴 <b>${missC}</b> Missed</div>`;
+  if (!readOnly) html += `<div class="muted" style="grid-column:1 / -1;text-align:center;font-size:10px;">Tap Today or future dates for Rest Day (past locked)</div>`;
+  return { html, doneC, restC, missC };
+}
+
 function renderGraph(pts) {
   if (!pts || pts.length < 2) return `<div class="muted" style="text-align:center;padding:8px 0;">Log 2+ sessions in this range to see graph!</div>`;
   const vals = pts.map(p => p.val), maxW = Math.max(...vals), minW = Math.min(...vals), rng = (maxW - minW) || 1;
@@ -24,42 +56,14 @@ export function renderMe(st) {
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(p.xp || 0).level, tier = getRankTier(lv);
   $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button><button class="btn btn-ghost btn-sm" onclick="app.openSettings()">⚙️</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div><div style="font-weight:800;font-size:13px;margin:10px 0 6px;">🏆 Squad Badges</div><div class="badge-grid">${getBadges(p).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
 
-  // Full Monthly Activity Calendar (Green=Done, Yellow=Rest, Red=Missed)
-  const counts = {};
-  st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => { if (w.createdAt?.toDate) { const k = getTodayKey(w.createdAt.toDate()); counts[k] = (counts[k] || 0) + 1; } });
+  const counts = { ...(p.workoutDays || {}) };
+  st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => { if (w.createdAt?.toDate) { const k = getTodayKey(w.createdAt.toDate()); counts[k] = Math.max(counts[k] || 0, 1); } });
   if (p.lastWorkoutDate && !counts[p.lastWorkoutDate]) counts[p.lastWorkoutDate] = 1;
-  const rest = p.restDays || {}, todayKey = getTodayKey();
-  const allKeys = [...Object.keys(counts), ...Object.keys(rest)];
-  if (p.lastWorkoutDate) allKeys.push(p.lastWorkoutDate);
-  allKeys.sort();
-  const startKey = allKeys[0] || todayKey;
-
-  const off = st.calOffset || 0;
-  const view = new Date(new Date().getFullYear(), new Date().getMonth() + off, 1);
-  const y = view.getFullYear(), m = view.getMonth();
-  const mLbl = view.toLocaleString("en-US", { month: "long", year: "numeric" });
-  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
-  const daysInM = new Date(y, m + 1, 0).getDate();
-
-  let doneC = 0, restC = 0, missC = 0;
-  let cal = `<div class="cal-nav"><button class="btn btn-ghost btn-sm" onclick="app.moveCalMonth(-1)">◀</button><b style="font-size:14px;color:#38bdf8;">${mLbl}</b><button class="btn btn-ghost btn-sm" onclick="app.moveCalMonth(1)">▶</button></div>`;
-  cal += ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="cal-head">${d}</div>`).join("");
-  for (let i = 0; i < firstDow; i++) cal += `<div class="cal-day empty"></div>`;
-  for (let day = 1; day <= daysInM; day++) {
-    const k = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    const c = counts[k] || 0, isR = !!rest[k];
-    let cls = "";
-    if (c > 0) { cls = c >= 2 ? "done2" : "done"; doneC++; }
-    else if (isR) { cls = "rest"; restC++; }
-    else if (k < todayKey && k >= startKey) { cls = "miss"; missC++; }
-    if (k === todayKey) cls += " today";
-    cal += `<div class="cal-day ${cls}" onclick="app.toggleRestDay('${k}')">${day}</div>`;
-  }
-  cal += `<div style="grid-column:1 / -1;text-align:center;font-size:11px;margin-top:6px;">🟢 <b>${doneC}</b> Done &nbsp;•&nbsp; 🟡 <b>${restC}</b> Rest &nbsp;•&nbsp; 🔴 <b>${missC}</b> Missed</div><div class="muted" style="grid-column:1 / -1;text-align:center;font-size:10px;">Tap any date to mark or unmark a Rest Day</div>`;
+  const cal = buildMonthCal(counts, p.restDays || {}, p.lastWorkoutDate, st.calOffset || 0, false);
   const titleEl = $("meCalCount")?.previousElementSibling;
   if (titleEl) titleEl.textContent = "📅 Monthly Activity";
-  $("meCalCount").textContent = `${doneC} done • ${restC} rest`;
-  $("meCalendar").innerHTML = cal;
+  $("meCalCount").textContent = `${cal.doneC} done • ${cal.restC} rest`;
+  $("meCalendar").innerHTML = cal.html;
 
   const exMap = {};
   st.myWorkouts.filter(w => w.type === "gym" || w.type === "home").forEach(w => {
