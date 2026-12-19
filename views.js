@@ -2,7 +2,7 @@ import {
   GYM_PRESETS, HOME_PRESETS, $, esc, getTodayKey, getWeekKey, getLevelInfo,
   getRankTier, getBadges, avatarHtml, computeUniqueTitles, getTodayFuel, formatEx, formatTime
 } from "./helpers.js";
-import { DAYS, FULL_DAYS, getDayIdx, renderMe } from "./me.js";
+import { DAYS, FULL_DAYS, getDayIdx, buildMonthCal, renderMe } from "./me.js";
 
 export { renderMe };
 
@@ -74,13 +74,16 @@ export function renderFuel(st) {
 }
 
 export function renderRanks(st) {
-  const wk = getWeekKey(), titles = computeUniqueTitles(st.allUsers);
+  const wk = getWeekKey(), today = getTodayKey(), titles = computeUniqueTitles(st.allUsers);
   $("weekLabel").textContent = wk;
   $("rankHeading").textContent = st.rankMode === "weekly" ? "Weekly Leaderboard" : "All-Time Power";
   const list = [...st.allUsers].map(u => ({ ...u, dXp: st.rankMode === "weekly" ? (u.weekKey === wk ? (u.weeklyXp || 0) : 0) : (u.xp || 0) })).sort((a, b) => b.dXp - a.dXp);
   $("rankList").innerHTML = list.map((u, i) => {
     const lv = getLevelInfo(u.xp || 0).level, tier = getRankTier(lv);
-    return `<div class="rank-row ${u.uid===st.currentUser?.uid?"me":""}" onclick="app.openPlayer('${u.uid}')"><div class="rank-num">${i===0?"👑":i===1?"🥈":i===2?"🥉":`#${i+1}`}</div>${avatarHtml(u, 36)}<div style="flex:1;min-width:0;"><div style="font-weight:900;">${esc(u.name)} <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(titles[u.uid]||"Warrior")} • 🔥${u.streak||0}d</div></div><div style="text-align:right;font-weight:900;color:var(--cyan);">${u.dXp} XP</div></div>`;
+    const did = u.lastWorkoutDate === today || (u.workoutDays && u.workoutDays[today] > 0);
+    const rst = !!(u.restDays && u.restDays[today]);
+    const stIco = did ? "🟢" : rst ? "🟡" : "⏳";
+    return `<div class="rank-row ${u.uid===st.currentUser?.uid?"me":""}" onclick="app.openPlayer('${u.uid}')"><div class="rank-num">${i===0?"👑":i===1?"🥈":i===2?"🥉":`#${i+1}`}</div>${avatarHtml(u, 36)}<div style="flex:1;min-width:0;"><div style="font-weight:900;">${esc(u.name)} ${stIco} <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(titles[u.uid]||"Warrior")} • 🔥${u.streak||0}d</div></div><div style="text-align:right;font-weight:900;color:var(--cyan);">${u.dXp} XP</div></div>`;
   }).join("");
 }
 
@@ -102,10 +105,14 @@ export function renderRoutines(st) {
 export function renderPlayerModal(st, uid) {
   const u = st.allUsers.find(x => x.uid === uid); if (!u) return;
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(u.xp || 0).level, tier = getRankTier(lv);
+  const counts = { ...(u.workoutDays || {}) };
+  st.feedPosts.filter(p => p.uid === uid && p.type !== "story" && p.type !== "photo").forEach(p => { if (p.createdAt?.toDate) { const k = getTodayKey(p.createdAt.toDate()); counts[k] = Math.max(counts[k] || 0, 1); } });
+  if (u.lastWorkoutDate && !counts[u.lastWorkoutDate]) counts[u.lastWorkoutDate] = 1;
+  const cal = buildMonthCal(counts, u.restDays || {}, u.lastWorkoutDate, st.playerCalOffset || 0, true);
   const prObj = u.prDetails || {}, prKeys = Object.keys(prObj), oldPrs = Object.entries(u.prs || {});
   const prHtml = prKeys.length ? prKeys.sort().map(k => `<div class="pr-chip"><b>${esc(prObj[k].name || k)}</b><span style="color:var(--gold)">${prObj[k].weight} kg × ${prObj[k].reps}</span></div>`).join("")
     : oldPrs.length ? oldPrs.map(([k, w]) => `<div class="pr-chip"><b>${esc(k)}</b><span style="color:var(--gold)">${w} kg</span></div>`).join("") : `<div class="muted">No gym PRs logged yet.</div>`;
-  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u, 44)}<div><div>${esc(u.name)}</div><div class="muted">${tier.icon} ${tier.name} • Lv.${lv}</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:10px;"><span class="title-badge">🏅 ${esc(titles[u.uid]||"Warrior")}</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(u.gymCount||0)+(u.homeCount||0)+(u.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${u.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio</div></div></div><div style="font-weight:800;margin:8px 0 6px;">🏆 Personal Records (PR Wall)</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Earned Badges</div><div class="badge-grid">${getBadges(u).map(b => `<div class="ach-badge ${b.ok ? "on" : ""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u, 44)}<div><div>${esc(u.name)}</div><div class="muted">${tier.icon} ${tier.name} • Lv.${lv}</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:10px;"><span class="title-badge">🏅 ${esc(titles[u.uid]||"Warrior")}</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(u.gymCount||0)+(u.homeCount||0)+(u.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${u.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio</div></div></div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 Personal Records (PR Wall)</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Earned Badges</div><div class="badge-grid">${getBadges(u).map(b => `<div class="ach-badge ${b.ok ? "on" : ""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
   $("playerModal").classList.remove("hidden");
 }
 
