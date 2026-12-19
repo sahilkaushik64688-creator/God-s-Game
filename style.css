@@ -90,9 +90,13 @@ input:focus,select:focus { border-color:#38bdf8; }
 .tier-diamond { border-color:#38bdf8 !important; color:#7dd3fc; box-shadow:0 0 10px rgba(56,189,248,0.35); }
 .tier-god { border-color:#a855f7 !important; color:#e9d5ff; box-shadow:0 0 14px rgba(168,85,247,0.5); }
 .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
-.cal-day { aspect-ratio:1; border-radius:8px; background:var(--card2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--muted); }
-.cal-day.on { background:linear-gradient(135deg,#0ea5e9,#2563eb); border-color:#38bdf8; color:#fff; box-shadow:0 0 8px rgba(56,189,248,0.4); }
-.cal-day.hot { background:linear-gradient(135deg,#22d3ee,#0ea5e9); border-color:#67e8f9; color:#0b0d14; font-weight:900; }
+.cal-head { text-align:center; font-size:10px; font-weight:800; color:var(--muted); padding-bottom:2px; }
+.cal-day { aspect-ratio:1; border-radius:8px; background:var(--card2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--muted); cursor:pointer; }
+.cal-day.empty { background:transparent; border-color:transparent; pointer-events:none; }
+.cal-day.done { background:linear-gradient(135deg,#22c55e,#16a34a); border-color:#4ade80; color:#fff; box-shadow:0 0 8px rgba(34,197,94,0.38); }
+.cal-day.done2 { background:linear-gradient(135deg,#4ade80,#16a34a); border-color:#bbf7d0; color:#052e16; font-weight:900; }
+.cal-day.rest { background:linear-gradient(135deg,#facc15,#eab308); border-color:#fde047; color:#1f1600; font-weight:900; box-shadow:0 0 8px rgba(250,204,21,0.35); }
+.cal-day.miss { background:rgba(248,113,113,0.16); border-color:rgba(248,113,113,0.45); color:#fca5a5; }
 .cal-day.today { outline:2px solid #fff; outline-offset:1px; }
 @keyframes popIn { from{transform:scale(0.8);opacity:0;} to{transform:scale(1);opacity:1;} }
 .celeb-card { text-align:center; animation:popIn 0.28s ease-out; box-shadow:0 0 32px rgba(56,189,248,0.45); }
@@ -105,3 +109,4 @@ input:focus,select:focus { border-color:#38bdf8; }
 .trend-down { background:rgba(248,113,113,0.16); color:#f87171; border:1px solid rgba(248,113,113,0.4); }
 .trend-flat { background:rgba(56,189,248,0.14); color:#38bdf8; border:1px solid rgba(56,189,248,0.35); }
 .trend-pill { display:inline-block; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; margin-bottom:6px; }
+.cal-nav { display:flex; justify-content:space-between; align-items:center; grid-column:1 / -1; margin-bottom:4px; }
