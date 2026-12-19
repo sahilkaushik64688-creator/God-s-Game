@@ -1,0 +1,75 @@
+import { $, esc, getTodayKey, getLevelInfo, getRankTier, getBadges, avatarHtml, computeUniqueTitles, formatEx, formatTime } from "./helpers.js";
+
+export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export function getDayIdx(w) {
+  if (typeof w?.dayIdx === "number") return w.dayIdx;
+  const d = w?.createdAt?.toDate ? w.createdAt.toDate() : (w?.createdAt?.seconds ? new Date(w.createdAt.seconds * 1000) : null);
+  return d ? d.getDay() : -1;
+}
+
+function renderGraph(pts) {
+  if (!pts || pts.length < 2) return `<div class="muted" style="text-align:center;padding:8px 0;">Log 2+ sessions in this range to see graph!</div>`;
+  const vals = pts.map(p => p.val), maxW = Math.max(...vals), minW = Math.min(...vals), rng = (maxW - minW) || 1;
+  const w = 320, h = 100, pad = 24, step = (w - pad * 2) / (pts.length - 1);
+  const cs = pts.map((p, i) => ({ x: Math.round(pad + i * step), y: Math.round(h - pad - ((p.val - minW) / rng) * (h - pad * 2)), val: p.val, lbl: p.lbl }));
+  const d = cs.reduce((a, c, i) => i ? `${a} L ${c.x} ${c.y}` : `M ${c.x} ${c.y}`, "");
+  const dots = cs.map(c => `<circle cx="${c.x}" cy="${c.y}" r="3.5" fill="#38bdf8"/><text x="${c.x}" y="${c.y-6}" font-size="9" fill="#f3f6fc" text-anchor="middle" font-weight="bold">${c.val}kg</text><text x="${c.x}" y="${h-4}" font-size="8" fill="#8fa3c7" text-anchor="middle">${c.lbl}</text>`).join("");
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#253252" stroke-width="1"/><path d="${d}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>${dots}</svg>`;
+}
+
+export function renderMe(st) {
+  const p = st.myProfile; if (!p) return;
+  const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(p.xp || 0).level, tier = getRankTier(lv);
+  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button><button class="btn btn-ghost btn-sm" onclick="app.openSettings()">⚙️</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div><div style="font-weight:800;font-size:13px;margin:10px 0 6px;">🏆 Squad Badges</div><div class="badge-grid">${getBadges(p).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+
+  const counts = {};
+  st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => { if (w.createdAt?.toDate) { const k = getTodayKey(w.createdAt.toDate()); counts[k] = (counts[k] || 0) + 1; } });
+  if (p.lastWorkoutDate && !counts[p.lastWorkoutDate]) counts[p.lastWorkoutDate] = 1;
+  const todayKey = getTodayKey(); let act = 0, cal = "";
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i); const k = getTodayKey(d), c = counts[k] || 0;
+    if (c > 0) act++; cal += `<div class="cal-day ${c>=2?"hot":c===1?"on":""} ${k===todayKey?"today":""}">${d.getDate()}</div>`;
+  }
+  $("meCalCount").textContent = `${act} / 30 days active`; $("meCalendar").innerHTML = cal;
+
+  const exMap = {};
+  st.myWorkouts.filter(w => w.type === "gym" || w.type === "home").forEach(w => {
+    const di = getDayIdx(w), dn = di >= 0 ? DAYS[di] + " • " : "";
+    (w.exercises || []).forEach(e => {
+      const k = (e.name || "").trim().toLowerCase(); if (!k) return;
+      if (!exMap[k]) exMap[k] = { label: e.name.trim(), sessions: [] };
+      exMap[k].sessions.push({ date: dn + formatTime(w.createdAt), ts: w.createdAt?.seconds || 0, ex: e, isGym: w.type === "gym" });
+    });
+  });
+  const keys = Object.keys(exMap).sort();
+  if (!keys.length) { $("meExSelect").innerHTML = `<option value="">No exercises logged</option>`; $("meExProgress").innerHTML = `<div class="muted">Log a workout to see your graph!</div>`; }
+  else {
+    if (!st.meExFilter || !exMap[st.meExFilter]) st.meExFilter = keys[0];
+    $("meExSelect").innerHTML = keys.map(k => `<option value="${esc(k)}" ${k===st.meExFilter?"selected":""}>${esc(exMap[k].label)} (${exMap[k].sessions.length}x)</option>`).join("");
+    const cur = exMap[st.meExFilter]; let bW = 0, bR = 0;
+    cur.sessions.forEach(s => (Array.isArray(s.ex.setsList) ? s.ex.setsList : [{ reps: s.ex.reps||0, weight: s.ex.weight||0 }]).forEach(x => { if ((x.weight||0)>bW) bW=x.weight||0; if ((x.reps||0)>bR) bR=x.reps||0; }));
+    const nowS = Date.now()/1000, rng = st.graphRange==="30d" ? 30*86400 : st.graphRange==="1y" ? 365*86400 : Infinity;
+    const pts = [...cur.sessions].sort((a,b)=>a.ts-b.ts).filter(s=>(nowS-s.ts)<=rng).map(s => {
+      let mW = 0; (Array.isArray(s.ex.setsList)?s.ex.setsList:[{weight:s.ex.weight||0}]).forEach(x=>{if((x.weight||0)>mW)mW=x.weight||0;});
+      const dt = s.ts ? new Date(s.ts*1000) : new Date(); return { val: mW, lbl: `${dt.getDate()}/${dt.getMonth()+1}` };
+    });
+    const diff = pts.length >= 2 ? pts[pts.length-1].val - pts[0].val : null;
+    const tr = diff === null ? "" : diff > 0 ? `<span class="trend-pill trend-up">📈 Improving (+${diff} kg)</span>` : diff < 0 ? `<span class="trend-pill trend-down">📉 Declining (${diff} kg)</span>` : `<span class="trend-pill trend-flat">⚖️ Steady (${pts[0].val} kg)</span>`;
+    $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best: <b style="color:var(--gold)">${bW} kg</b></span><span>Max Reps: <b style="color:var(--cyan)">${bR}</b></span></div><div class="seg" style="margin:8px 0 4px;"><button class="${st.graphRange==='30d'?'active':''}" onclick="app.setGraphRange('30d')">30 Days</button><button class="${st.graphRange==='1y'?'active':''}" onclick="app.setGraphRange('1y')">1 Year</button><button class="${st.graphRange==='all'?'active':''}" onclick="app.setGraphRange('all')">All Time</button></div><div>${tr}</div><div class="chart-box">${renderGraph(pts)}</div>${cur.sessions.slice(0,8).map(s=>`<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex,s.isGym)}</div>`).join("")}`;
+  }
+
+  const sel = typeof st.meDay === "number" ? st.meDay : -1;
+  const chipSt = (on) => on ? "border-color:#38bdf8;color:#38bdf8;background:rgba(56,189,248,0.16);font-weight:800;" : "";
+  const dayBar = `<div class="chip-wrap" style="margin-bottom:10px;"><span class="chip" style="${chipSt(sel===-1)}" onclick="app.setMeDay(-1)">All Days</span>${[1,2,3,4,5,6,0].map(i=>`<span class="chip" style="${chipSt(sel===i)}" onclick="app.setMeDay(${i})">${DAYS[i]}</span>`).join("")}</div>`;
+  const mine = st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo" && (st.meFilter === "all" || w.type === st.meFilter) && (sel === -1 || getDayIdx(w) === sel));
+  const cards = mine.length ? mine.map(w => {
+    const di = getDayIdx(w), dLbl = w.dayName || (di >= 0 ? FULL_DAYS[di] : "");
+    const pT = w.planName ? `<div style="font-weight:800;font-size:13px;color:#38bdf8;margin-bottom:4px;">📋 ${esc(w.planName)}</div>` : "";
+    const body = w.type === "cardio" ? `🏃 ${esc(w.activity)} ${w.distance>0?w.distance+"km ":""}${w.duration>0?`(${w.duration}m)`:""}` : (w.exercises||[]).map(e=>`<div>• <b>${esc(e.name)}</b>: ${formatEx(e,w.type==="gym")}</div>`).join("");
+    return `<div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="muted">📅 <b style="color:#fff">${esc(dLbl)}</b> • ${formatTime(w.createdAt)} • +${w.xpEarned||0} XP</span><button class="btn btn-danger btn-sm" onclick="app.deleteWorkout('${w.id}')">🗑️</button></div>${pT}<div style="font-size:13px;">${body}</div></div>`;
+  }).join("") : `<div class="muted" style="text-align:center;padding:8px 0;">No workouts logged for ${sel===-1?"this filter":FULL_DAYS[sel]} yet.</div>`;
+  $("meHistoryList").innerHTML = dayBar + cards;
+}
+export const ME_READY = true;
