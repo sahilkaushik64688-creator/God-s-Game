@@ -7,6 +7,7 @@ import { FULL_DAYS } from "./me.js";
 import {
   renderHUD, renderFeed, renderTrainBuilder, renderFuel, renderRanks, renderRtFormRows, renderRoutines, renderMe, renderPlayerModal, renderStoryModal
 } from "./views.js";
+import { attachExtras } from "./extras.js";
 
 const st = {
   authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "", editRoutineId: "", calOffset: 0, viewPlayerUid: "", playerCalOffset: 0,
@@ -94,7 +95,12 @@ window.app = {
     catch { showToast(`🔑 Invite Code: ${INVITE_CODE}`); }
   },
   switchTab(tab) {
-    ["Feed","Train","Fuel","Ranks","Routines","Me"].forEach(t => { $("tab"+t).classList.toggle("hidden", t !== tab); $("nav"+t).classList.toggle("active", t === tab); });
+    ["Feed","Train","Fuel","Ranks","Routines","Me","Lib"].forEach(t => {
+      $("tab"+t)?.classList.toggle("hidden", t !== tab);
+      $("nav"+t)?.classList.toggle("active", t === tab);
+    });
+    if (tab === "Lib") window.app.ensureLib?.();
+    if (tab === "Train") renderTrainBuilder(st);
   },
   setTrainMode(m) {
     st.trainMode = m; $("modeGym").classList.toggle("active", m==="gym"); $("modeHome").classList.toggle("active", m==="home"); $("modeCardio").classList.toggle("active", m==="cardio");
@@ -265,4 +271,5 @@ window.app = {
   closePlayer() { $("playerModal").classList.add("hidden"); },
   closeCeleb() { $("celebModal").classList.add("hidden"); }
 };
+attachExtras(window.app, st);
 renderTrainBuilder(st);
