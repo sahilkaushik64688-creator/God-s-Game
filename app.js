@@ -3,12 +3,13 @@ import {
   doc, setDoc, getDoc, updateDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, serverTimestamp,
   $, getTodayKey, getYesterdayKey, getWeekKey, getLevelInfo, getRankTier, compressImage, showCelebration, showToast, getTodayFuel
 } from "./helpers.js";
+import { FULL_DAYS } from "./me.js";
 import {
   renderHUD, renderFeed, renderTrainBuilder, renderFuel, renderRanks, renderRtFormRows, renderRoutines, renderMe, renderPlayerModal, renderStoryModal
 } from "./views.js";
 
 const st = {
-  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d",
+  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "",
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
   exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
   openComments: new Set(), unsubs: []
@@ -26,8 +27,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!snap.exists()) {
     $("authErr").textContent = "Account missing squad profile.";
     $("authScreen").classList.remove("hidden");
-    await signOut(auth);
-    return;
+    await signOut(auth); return;
   }
   $("authScreen").classList.add("hidden"); $("mainApp").classList.remove("hidden");
   st.unsubs.push(onSnapshot(collection(db, "users"), (s) => {
@@ -38,7 +38,7 @@ onAuthStateChanged(auth, async (user) => {
   st.unsubs.push(onSnapshot(query(collection(db, "workouts"), orderBy("createdAt", "desc"), limit(60)), (s) => {
     st.feedPosts = s.docs.map(d => ({ id: d.id, ...d.data() })); renderFeed(st);
   }));
-  st.unsubs.push(onSnapshot(query(collection(db, "workouts"), where("uid", "==", user.uid), limit(150)), (s) => {
+  st.unsubs.push(onSnapshot(query(collection(db, "workouts"), where("uid", "==", user.uid), limit(500)), (s) => {
     st.myWorkouts = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     renderMe(st);
   }));
@@ -57,7 +57,7 @@ async function applyWorkoutRewards(baseXp, extra = {}, newPrs = []) {
     xp: newXp, weeklyXp: (p.weekKey === wk ? (p.weeklyXp || 0) : 0) + earned, weekKey: wk,
     streak, bestStreak: Math.max(p.bestStreak || 0, streak), lastWorkoutDate: today, ...extra
   });
-  if (newLv > oldLv && newPrs.length) showCelebration("🎉🏆", "LEVEL UP + NEW PR!", `You reached <b>Level ${newLv} (${tier.icon} ${tier.name})</b> and hit: <b>${newPrs.join(", ")}</b>!<br>+${earned} XP`);
+  if (newLv > oldLv && newPrs.length) showCelebration("🎉🏆", "LEVEL UP + NEW PR!", `Level <b>${newLv} (${tier.icon} ${tier.name})</b> + PR: <b>${newPrs.join(", ")}</b>!<br>+${earned} XP`);
   else if (newLv > oldLv) showCelebration("⚡🎉", `LEVEL ${newLv} UNLOCKED!`, `Rank Tier: <b>${tier.icon} ${tier.name}</b><br>+${earned} XP Earned!`);
   else if (newPrs.length) showCelebration("🏆🔥", "NEW PERSONAL RECORD!", `<b>${newPrs.join(", ")}</b><br>+${earned} XP Earned!`);
   else showToast(`⚡ +${earned} XP! (🔥 ${streak}d streak)`);
@@ -90,9 +90,7 @@ window.app = {
   },
   async logout() {
     if (!confirm("Log out of God's Game?")) return;
-    $("settingsModal").classList.add("hidden");
-    $("mainApp").classList.add("hidden");
-    $("authScreen").classList.remove("hidden");
+    $("settingsModal").classList.add("hidden"); $("mainApp").classList.add("hidden"); $("authScreen").classList.remove("hidden");
     await signOut(auth);
   },
   openSettings() { $("settingsModal").classList.remove("hidden"); },
@@ -117,38 +115,37 @@ window.app = {
   removeSet(i, si) { st.exerciseRows[i].setsList.splice(si, 1); renderTrainBuilder(st); },
   updateSet(i, si, k, v) { st.exerciseRows[i].setsList[si][k] = v; },
   async logWorkout() {
-    const isGym = st.trainMode === "gym";
+    const isGym = st.trainMode === "gym", dayIdx = new Date().getDay(), dayName = FULL_DAYS[dayIdx];
     const valid = st.exerciseRows.map(e => ({ name: (e.name || "").trim(), setsList: (e.setsList || []).map(s => ({ reps: Number(s.reps) || 0, weight: isGym ? (Number(s.weight) || 0) : 0 })).filter(s => s.reps > 0) })).filter(e => e.name && e.setsList.length > 0);
     if (!valid.length) return showToast("⚠️ Add at least 1 exercise & reps!");
     let sets = 0, vol = 0; const newPrs = [], prs = { ...(st.myProfile.prs || {}) }, prDetails = { ...(st.myProfile.prDetails || {}) };
     valid.forEach(e => {
-      let bestSet = e.setsList[0];
-      e.setsList.forEach(s => { sets += 1; vol += s.reps * s.weight; if (s.weight > bestSet.weight || (s.weight === bestSet.weight && s.reps > bestSet.reps)) bestSet = s; });
-      e.sets = e.setsList.length; e.reps = bestSet.reps; e.weight = bestSet.weight;
-      if (isGym && bestSet.weight > 0) {
+      let best = e.setsList[0];
+      e.setsList.forEach(s => { sets += 1; vol += s.reps * s.weight; if (s.weight > best.weight || (s.weight === best.weight && s.reps > best.reps)) best = s; });
+      e.sets = e.setsList.length; e.reps = best.reps; e.weight = best.weight;
+      if (isGym && best.weight > 0) {
         const k = e.name.toLowerCase();
-        if (!prs[k] || bestSet.weight > prs[k]) { if (prs[k]) newPrs.push(`${e.name} ${bestSet.weight}kg`); prs[k] = bestSet.weight; }
+        if (!prs[k] || best.weight > prs[k]) { if (prs[k]) newPrs.push(`${e.name} ${best.weight}kg`); prs[k] = best.weight; }
         const prev = prDetails[k];
-        if (!prev || bestSet.weight > prev.weight || (bestSet.weight === prev.weight && bestSet.reps > prev.reps)) prDetails[k] = { name: e.name, weight: bestSet.weight, reps: bestSet.reps };
+        if (!prev || best.weight > prev.weight || (best.weight === prev.weight && best.reps > prev.reps)) prDetails[k] = { name: e.name, weight: best.weight, reps: best.reps };
       }
     });
     const extra = { prs, prDetails, prsHit: (st.myProfile.prsHit || 0) + newPrs.length, totalVolumeKg: (st.myProfile.totalVolumeKg || 0) + Math.round(vol) };
     extra[isGym ? "gymCount" : "homeCount"] = (st.myProfile[isGym ? "gymCount" : "homeCount"] || 0) + 1;
     const xp = await applyWorkoutRewards(40 + sets * 10 + Math.min(60, Math.floor(vol / 150)) + newPrs.length * 35, extra, newPrs);
-    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: st.trainMode, exercises: valid, prs: newPrs, note: $("workoutNote").value.trim(), xpEarned: xp, cheers: [], comments: [], createdAt: serverTimestamp() });
-    st.exerciseRows = [{ name: "", setsList: [{ reps: 12, weight: isGym ? 20 : 0 }] }]; $("workoutNote").value = ""; renderTrainBuilder(st); app.switchTab("Feed");
+    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: st.trainMode, planName: st.planName || "", dayIdx, dayName, exercises: valid, prs: newPrs, note: $("workoutNote").value.trim(), xpEarned: xp, cheers: [], comments: [], createdAt: serverTimestamp() });
+    st.planName = ""; st.exerciseRows = [{ name: "", setsList: [{ reps: 12, weight: isGym ? 20 : 0 }] }]; $("workoutNote").value = ""; renderTrainBuilder(st); app.switchTab("Feed");
   },
   async logCardio() {
-    const activity = $("cardioType").value, dist = Number($("cardioDist").value) || 0, mins = Number($("cardioMins").value) || 0;
+    const activity = $("cardioType").value, dist = Number($("cardioDist").value) || 0, mins = Number($("cardioMins").value) || 0, dayIdx = new Date().getDay(), dayName = FULL_DAYS[dayIdx];
     if (dist <= 0 && mins <= 0) return showToast("⚠️ Enter distance or time!");
     const xp = await applyWorkoutRewards(Math.round(35 + dist * 25 + mins * 1.5), { cardioCount: (st.myProfile.cardioCount || 0) + 1, totalCardioKm: Number(((st.myProfile.totalCardioKm || 0) + dist).toFixed(2)) });
-    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: "cardio", activity, distance: dist, duration: mins, note: $("cardioNote").value.trim(), xpEarned: xp, cheers: [], comments: [], createdAt: serverTimestamp() });
+    await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: "cardio", dayIdx, dayName, activity, distance: dist, duration: mins, note: $("cardioNote").value.trim(), xpEarned: xp, cheers: [], comments: [], createdAt: serverTimestamp() });
     $("cardioDist").value = ""; $("cardioMins").value = ""; $("cardioNote").value = ""; app.switchTab("Feed");
   },
   async deleteWorkout(id) {
     const w = st.myWorkouts.find(x => x.id === id) || st.feedPosts.find(x => x.id === id);
-    if (!w || w.uid !== st.currentUser.uid) return;
-    if (!confirm("Delete this workout?")) return;
+    if (!w || w.uid !== st.currentUser.uid || !confirm("Delete this workout?")) return;
     await deleteDoc(doc(db, "workouts", id));
     if (w.xpEarned > 0) {
       const p = st.myProfile, wk = getWeekKey(), up = { xp: Math.max(0, (p.xp || 0) - w.xpEarned) };
@@ -161,26 +158,21 @@ window.app = {
     showToast("🗑️ Deleted");
   },
   async editName() {
-    const n = (prompt("Enter your new Warrior Name:", st.myProfile?.name || "") || "").trim().slice(0, 20);
-    if (!n) return;
-    await updateDoc(doc(db, "users", st.currentUser.uid), { name: n });
-    showToast("✅ Name updated!");
+    const n = (prompt("Enter new Warrior Name:", st.myProfile?.name || "") || "").trim().slice(0, 20);
+    if (!n) return; await updateDoc(doc(db, "users", st.currentUser.uid), { name: n }); showToast("✅ Name updated!");
   },
   pickDp() { $("dpInput").click(); },
   async onDpPicked(inp) {
-    if (!inp.files?.[0]) return;
-    showToast("⏳ Updating DP...");
+    if (!inp.files?.[0]) return; showToast("⏳ Updating DP...");
     const dp = await compressImage(inp.files[0], 180, 0.72);
-    await updateDoc(doc(db, "users", st.currentUser.uid), { dp });
-    inp.value = ""; showToast("✅ DP Updated!");
+    await updateDoc(doc(db, "users", st.currentUser.uid), { dp }); inp.value = ""; showToast("✅ DP Updated!");
   },
   pickStory() { $("storyInput").click(); },
   async onStoryPicked(inp) {
     if (!inp.files?.[0]) return;
-    const photo = await compressImage(inp.files[0], 720, 0.6);
-    const note = prompt("Add a caption to your 24h Story (optional):") || "";
+    const photo = await compressImage(inp.files[0], 720, 0.6), note = prompt("Story caption (optional):") || "";
     await addDoc(collection(db, "workouts"), { uid: st.currentUser.uid, userName: st.myProfile.name, type: "story", photo, note: note.trim(), expiresAt: Date.now() + 86400000, xpEarned: 0, cheers: [], comments: [], createdAt: serverTimestamp() });
-    inp.value = ""; showToast("⚡ Story live for 24 hours!");
+    inp.value = ""; showToast("⚡ Story live for 24h!");
   },
   openStory(uid) { renderStoryModal(st, uid); },
   closeStory() { $("storyModal").classList.add("hidden"); },
@@ -210,9 +202,7 @@ window.app = {
     await updateDoc(doc(db, "workouts", id), { comments: arrayUnion({ uid: st.currentUser.uid, name: st.myProfile.name, text: txt, at: Date.now() }) });
   },
   setRankMode(m) { st.rankMode = m; $("rankWeekly").classList.toggle("active", m === "weekly"); $("rankAll").classList.toggle("active", m === "alltime"); renderRanks(st); },
-  setPlanScope(s) {
-    st.planScope = s; $("planGlobal").classList.toggle("active", s === "global"); $("planPersonal").classList.toggle("active", s === "personal"); renderRoutines(st);
-  },
+  setPlanScope(s) { st.planScope = s; $("planGlobal").classList.toggle("active", s === "global"); $("planPersonal").classList.toggle("active", s === "personal"); renderRoutines(st); },
   toggleRoutineForm() {
     $("routineForm").classList.toggle("hidden"); $("rtScope").value = st.planScope;
     if (!st.rtExRows.length) { st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st); }
@@ -221,30 +211,31 @@ window.app = {
   updateRtEx(i, k, v) { st.rtExRows[i][k] = v; },
   removeRtEx(i) { st.rtExRows.splice(i, 1); renderRtFormRows(st); },
   async saveRoutine() {
-    const name = $("rtName").value.trim(), type = $("rtType").value, scope = $("rtScope").value;
+    const name = $("rtName").value.trim(), type = $("rtType").value, scope = $("rtScope").value, dayName = $("rtDay")?.value || "";
     const valid = st.rtExRows.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: Number(e.sets) || 3, reps: Number(e.reps) || 10 }));
     if (!name || !valid.length) return showToast("⚠️ Add plan name & exercise!");
-    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name, type, scope, exercises: valid, createdAt: serverTimestamp() });
-    $("rtName").value = ""; st.rtExRows = []; $("routineForm").classList.add("hidden"); app.setPlanScope(scope);
-    showToast(scope === "personal" ? "🔒 Saved to Personal Plans!" : "🌍 Shared to Global Plans!");
+    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name, type, scope, dayName, exercises: valid, createdAt: serverTimestamp() });
+    $("rtName").value = ""; if ($("rtDay")) $("rtDay").value = ""; st.rtExRows = []; $("routineForm").classList.add("hidden"); app.setPlanScope(scope);
+    showToast(scope === "personal" ? "🔒 Saved to Personal!" : "🌍 Shared to Global!");
   },
   async sharePlanGlobal(id) {
     const r = st.routines.find(x => x.id === id); if (!r) return;
-    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "global", exercises: r.exercises || [], createdAt: serverTimestamp() });
+    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "global", dayName: r.dayName || "", exercises: r.exercises || [], createdAt: serverTimestamp() });
     app.setPlanScope("global"); showToast("🌍 Plan sent to Global!");
   },
   async copyPlanPersonal(id) {
     const r = st.routines.find(x => x.id === id); if (!r) return;
-    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "personal", exercises: r.exercises || [], createdAt: serverTimestamp() });
-    app.setPlanScope("personal"); showToast("📥 Copied to Personal Plans!");
+    await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name: r.name, type: r.type, scope: "personal", dayName: r.dayName || "", exercises: r.exercises || [], createdAt: serverTimestamp() });
+    app.setPlanScope("personal"); showToast("📥 Copied to Personal!");
   },
   startRoutine(id) {
     const r = st.routines.find(x => x.id === id); if (!r) return;
     st.exerciseRows = r.exercises.map(e => ({ name: e.name, setsList: Array.from({ length: Math.max(1, e.sets || 3) }, () => ({ reps: e.reps || 10, weight: 0 })) }));
-    app.setTrainMode(r.type || "gym"); app.switchTab("Train"); showToast(`⚡ Loaded "${r.name}"!`);
+    app.setTrainMode(r.type || "gym"); st.planName = r.name || ""; renderTrainBuilder(st); app.switchTab("Train"); showToast(`⚡ Loaded "${r.name}"!`);
   },
   async deleteRoutine(id) { await deleteDoc(doc(db, "routines", id)); showToast("🗑️ Removed"); },
   setMeFilter(f) { st.meFilter = f; ["all","gym","home","cardio"].forEach(k => $("meF_" + k)?.classList.toggle("active", k === f)); renderMe(st); },
+  setMeDay(d) { st.meDay = d; renderMe(st); },
   setMeExercise(k) { st.meExFilter = k; renderMe(st); },
   setGraphRange(r) { st.graphRange = r; renderMe(st); },
   openPlayer(uid) { renderPlayerModal(st, uid); },
