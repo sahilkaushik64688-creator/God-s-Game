@@ -8,20 +8,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>God's Game — Squad Fitness RPG</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
 <div id="toast" class="toast hidden"></div>
 <input id="dpInput" type="file" accept="image/*" class="hidden" onchange="app.onDpPicked(this)" />
 <input id="storyInput" type="file" accept="image/*" class="hidden" onchange="app.onStoryPicked(this)" />
 
-<!-- SMOOTH SPLASH SCREEN (Stops login screen flash!) -->
 <div id="splashScreen" class="auth-wrap" style="text-align:center;">
   <div class="logo-title" style="font-size:32px;margin-bottom:8px;">⚔️ GOD'S GAME</div>
   <div class="muted" style="font-size:12px;letter-spacing:1.5px;color:#38bdf8;font-weight:800;">ENTERING ARENA...</div>
 </div>
 
-<!-- LOGIN / JOIN SCREEN (Hidden by default) -->
 <div id="authScreen" class="auth-wrap hidden">
   <div class="logo-title">⚔️ GOD'S GAME</div>
   <div class="subtitle">Private Squad Fitness RPG • Invite Only</div>
@@ -85,7 +83,7 @@
     <section id="tabTrain" class="hidden">
       <div class="seg">
         <button id="modeGym" class="active" onclick="app.setTrainMode('gym')">🏋️ Gym</button>
-        <button id="modeHome" onclick="app.setTrainMode('home')">🏠 Home</button>
+        <button id="modeHome" class="active" onclick="app.setTrainMode('home')">🏠 Home</button>
         <button id="modeCardio" onclick="app.setTrainMode('cardio')">🏃 Cardio</button>
       </div>
       <div id="strengthBox" class="card">
@@ -166,11 +164,21 @@
       <button class="btn btn-primary" style="margin-bottom:12px;" onclick="app.toggleRoutineForm()">+ Create New Plan</button>
       <div id="routineForm" class="card hidden">
         <div class="card-title"><span>📋 New Workout Plan</span></div>
-        <input id="rtName" type="text" placeholder="Plan Name (e.g. Demon Push Day)" />
+        <input id="rtName" type="text" placeholder="Plan Name (e.g. Chest & Back)" />
         <div class="row">
           <select id="rtType"><option value="gym">🏋️ Gym</option><option value="home">🏠 Home</option></select>
-          <select id="rtScope"><option value="personal">🔒 Personal (Only Me)</option><option value="global">🌍 Global (Everyone)</option></select>
+          <select id="rtScope"><option value="personal">🔒 Personal</option><option value="global">🌍 Global</option></select>
         </div>
+        <select id="rtDay">
+          <option value="">📅 Any Day</option>
+          <option value="Monday">Monday</option>
+          <option value="Tuesday">Tuesday</option>
+          <option value="Wednesday">Wednesday</option>
+          <option value="Thursday">Thursday</option>
+          <option value="Friday">Friday</option>
+          <option value="Saturday">Saturday</option>
+          <option value="Sunday">Sunday</option>
+        </select>
         <div id="rtExList"></div>
         <button class="btn btn-ghost" style="margin-bottom:8px;" onclick="app.addRoutineExRow()">+ Add Exercise</button>
         <button class="btn btn-primary" onclick="app.saveRoutine()">Save Plan</button>
@@ -190,7 +198,7 @@
         <div id="meExProgress"></div>
       </div>
       <div class="card">
-        <div class="card-title"><span>📜 My Workout Log</span><span class="muted">Private tracker</span></div>
+        <div class="card-title"><span>📜 My Workout Log</span><span class="muted">Filter by day below</span></div>
         <div class="seg" style="margin-bottom:10px;">
           <button id="meF_all" class="active" onclick="app.setMeFilter('all')">All</button>
           <button id="meF_gym" onclick="app.setMeFilter('gym')">Gym</button>
@@ -234,6 +242,6 @@
   </nav>
 </div>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
-    </html>
+</html>
