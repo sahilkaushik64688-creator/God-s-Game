@@ -9,7 +9,7 @@ import {
 } from "./views.js";
 
 const st = {
-  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "", editRoutineId: "",
+  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "", editRoutineId: "", calOffset: 0,
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
   exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
   openComments: new Set(), unsubs: []
@@ -80,7 +80,7 @@ window.app = {
         await setDoc(doc(db, "users", cred.user.uid), {
           name, email, inviteCode: code, xp: 0, weeklyXp: 0, weekKey: getWeekKey(), streak: 0, bestStreak: 0,
           lastWorkoutDate: "", gymCount: 0, homeCount: 0, cardioCount: 0, totalVolumeKg: 0, totalCardioKm: 0,
-          prsHit: 0, waterGoalsHit: 0, cheersGiven: 0, waterGoal: 3000, calGoal: 2200, prs: {}, prDetails: {}, dp: ""
+          prsHit: 0, waterGoalsHit: 0, cheersGiven: 0, waterGoal: 3000, calGoal: 2200, prs: {}, prDetails: {}, dp: "", restDays: {}
         });
       }
     } catch (e) {
@@ -176,6 +176,15 @@ window.app = {
   openStory(uid) { renderStoryModal(st, uid); },
   closeStory() { $("storyModal").classList.add("hidden"); },
   async deleteStory(id) { await deleteDoc(doc(db, "workouts", id)); $("storyModal").classList.add("hidden"); showToast("🗑️ Story deleted"); },
+  moveCalMonth(d) { st.calOffset = (st.calOffset || 0) + d; renderMe(st); },
+  async toggleRestDay(k) {
+    const worked = st.myWorkouts.some(w => w.type !== "story" && w.type !== "photo" && w.createdAt?.toDate && getTodayKey(w.createdAt.toDate()) === k) || st.myProfile?.lastWorkoutDate === k;
+    if (worked) return showToast("🟢 You worked out on " + k + "!");
+    const rest = { ...(st.myProfile?.restDays || {}) }, added = !rest[k];
+    if (added) rest[k] = true; else delete rest[k];
+    await updateDoc(doc(db, "users", st.currentUser.uid), { restDays: rest });
+    showToast(added ? `🟡 ${k} marked as Rest Day` : `Removed Rest Day (${k})`);
+  },
   async addWater(ml) {
     const today = getTodayKey(), wk = getWeekKey(), fuel = getTodayFuel(st), next = Math.max(0, fuel.water + ml), goal = st.myProfile.waterGoal || 3000;
     const up = { fuelDate: today, waterToday: next, caloriesToday: fuel.calories, waterBonusClaimed: fuel.waterBonusClaimed };
