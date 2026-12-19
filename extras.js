@@ -3,6 +3,7 @@ import { renderRtFormRows } from "./views.js";
 import { ensureLibrary, setLibGroup, setLibEquip, setLibQuery, openExModal, closeExModal, getExById, addExToExistingPlan } from "./library.js";
 import { openCoachModal, closeCoachModal, generateCoachPlan, saveCoachWeek } from "./planner.js";
 import { openProPlans, viewProPlan, saveProPlan } from "./proplans.js";
+import { initHelp, openHelp, closeHelp, startTour, finishTour } from "./help.js";
 
 export function attachExtras(app, st) {
   Object.assign(app, {
@@ -57,7 +58,13 @@ export function attachExtras(app, st) {
       setLibGroup("All"); setLibEquip("all"); setLibQuery(name);
       app.switchTab("Lib");
       ensureLibrary();
-    }
+    },
+    openHelp() { openHelp(); },
+    closeHelp() { closeHelp(); },
+    startTour() { startTour(0); },
+    tourStep(n) { startTour(n); },
+    finishTour() { finishTour(); }
   });
+  initHelp();
 }
 export const EXTRAS_READY = true;
