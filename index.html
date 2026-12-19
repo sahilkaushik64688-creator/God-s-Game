@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>God's Game — Squad Fitness RPG</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
 <div id="toast" class="toast hidden"></div>
@@ -57,21 +57,17 @@
         </div>
       </div>
       <div class="xp-bar-bg"><div class="xp-bar-fill" id="hudXpFill"></div></div>
-      <div class="xp-text">
-        <span id="hudXpLabel">0 / 150 XP</span>
-        <span id="hudMult">Streak Bonus: 1.0x</span>
-      </div>
+      <div class="xp-text"><span id="hudXpLabel">0 / 150 XP</span><span id="hudMult">Streak: 1.0x</span></div>
     </div>
   </div>
 
   <div class="container">
     <section id="tabFeed">
-      <div class="card" style="padding:10px 12px;">
-        <div id="storyStrip" class="story-strip"></div>
-      </div>
+      <div class="card" style="padding:10px 12px;"><div id="storyStrip" class="story-strip"></div></div>
       <div class="quick-bar">
         <button onclick="app.pickStory()">⚡ + Story</button>
-        <button onclick="app.switchTab('Train')">💪 Log Workout</button>
+        <button onclick="app.switchTab('Train')">💪 Workout</button>
+        <button onclick="app.switchTab('Lib')">📚 Guides</button>
       </div>
       <div class="card" style="padding:10px 14px;">
         <div class="card-title" style="margin-bottom:6px;"><span>⚡ Active Today</span><span class="muted" id="todayDateLabel"></span></div>
@@ -86,6 +82,7 @@
         <button id="modeHome" onclick="app.setTrainMode('home')">🏠 Home</button>
         <button id="modeCardio" onclick="app.setTrainMode('cardio')">🏃 Cardio</button>
       </div>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-bottom:10px;" onclick="app.switchTab('Lib')">📚 Browse 800+ Exercise Tutorials</button>
       <div id="strengthBox" class="card">
         <div class="card-title"><span id="strengthTitle">🏋️ Log Gym Workout</span><span class="muted">Set-by-Set + PR</span></div>
         <div id="quickChips" class="chip-wrap"></div>
@@ -109,6 +106,20 @@
         <input id="cardioNote" type="text" placeholder="Optional note (e.g. Morning park run)" />
         <button class="btn btn-cyan" onclick="app.logCardio()">Log Cardio & Claim XP ⚡</button>
       </div>
+    </section>
+
+    <section id="tabLib" class="hidden">
+      <div class="card">
+        <div class="card-title"><span>📚 Exercise Guides</span><span class="muted" id="libCount"></span></div>
+        <input id="libSearch" type="text" placeholder="Search exercise (e.g. bench, curl, squat)..." oninput="app.setLibQuery(this.value)" />
+        <div class="seg" style="margin-bottom:10px;">
+          <button id="libEq_all" class="active" onclick="app.setLibEquip('all')">All</button>
+          <button id="libEq_gym" onclick="app.setLibEquip('gym')">🏋️ Gym</button>
+          <button id="libEq_home" onclick="app.setLibEquip('home')">🏠 Home</button>
+        </div>
+        <div id="libChips" class="chip-wrap" style="margin-bottom:0;"></div>
+      </div>
+      <div id="libList"></div>
     </section>
 
     <section id="tabFuel" class="hidden">
@@ -161,6 +172,11 @@
         <button id="planGlobal" class="active" onclick="app.setPlanScope('global')">🌍 Global Plans</button>
         <button id="planPersonal" onclick="app.setPlanScope('personal')">🔒 Personal Plans</button>
       </div>
+      <div class="quick-bar" style="margin-bottom:10px;">
+        <button onclick="app.openCoach()">🧠 Plan Quiz</button>
+        <button onclick="app.openProPlans('all')">🏆 Top Plans</button>
+        <button onclick="app.switchTab('Lib')">📚 Guides</button>
+      </div>
       <button class="btn btn-primary" style="margin-bottom:12px;" onclick="app.toggleRoutineForm()">+ Create New Plan</button>
       <div id="routineForm" class="card hidden">
         <div class="card-title">
@@ -174,12 +190,9 @@
         </div>
         <select id="rtDay">
           <option value="">📅 Any Day</option>
-          <option value="Monday">Monday</option>
-          <option value="Tuesday">Tuesday</option>
-          <option value="Wednesday">Wednesday</option>
-          <option value="Thursday">Thursday</option>
-          <option value="Friday">Friday</option>
-          <option value="Saturday">Saturday</option>
+          <option value="Monday">Monday</option><option value="Tuesday">Tuesday</option>
+          <option value="Wednesday">Wednesday</option><option value="Thursday">Thursday</option>
+          <option value="Friday">Friday</option><option value="Saturday">Saturday</option>
           <option value="Sunday">Sunday</option>
         </select>
         <div id="rtExList"></div>
@@ -192,7 +205,7 @@
     <section id="tabMe" class="hidden">
       <div id="meStatsCard" class="card"></div>
       <div class="card">
-        <div class="card-title"><span>📅 30-Day Activity</span><span class="muted" id="meCalCount">0 / 30 days</span></div>
+        <div class="card-title"><span>📅 Monthly Activity</span><span class="muted" id="meCalCount"></span></div>
         <div id="meCalendar" class="cal-grid"></div>
       </div>
       <div class="card">
@@ -201,7 +214,7 @@
         <div id="meExProgress"></div>
       </div>
       <div class="card">
-        <div class="card-title"><span>📜 My Workout Log</span><span class="muted">Filter by day below</span></div>
+        <div class="card-title"><span>📜 My Workout Log</span><span class="muted">Filter by day</span></div>
         <div class="seg" style="margin-bottom:10px;">
           <button id="meF_all" class="active" onclick="app.setMeFilter('all')">All</button>
           <button id="meF_gym" onclick="app.setMeFilter('gym')">Gym</button>
@@ -213,6 +226,8 @@
     </section>
   </div>
 
+  <div id="exModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeEx()"><div class="modal-card" id="exModalBody"></div></div>
+  <div id="coachModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeCoach()"><div class="modal-card" id="coachModalBody"></div></div>
   <div id="settingsModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeSettings()">
     <div class="modal-card">
       <div class="card-title"><span>⚙️ Settings</span><button class="btn btn-ghost btn-sm" onclick="app.closeSettings()">✕</button></div>
@@ -222,18 +237,9 @@
       <button class="btn btn-danger" onclick="app.logout()">🚪 Logout</button>
     </div>
   </div>
-
-  <div id="storyModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeStory()">
-    <div class="story-modal" id="storyModalBody"></div>
-  </div>
-
-  <div id="playerModal" class="modal-bg hidden" onclick="if(event.target===this)app.closePlayer()">
-    <div class="modal-card" id="playerModalBody"></div>
-  </div>
-
-  <div id="celebModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeCeleb()">
-    <div class="modal-card celeb-card" id="celebModalBody"></div>
-  </div>
+  <div id="storyModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeStory()"><div class="story-modal" id="storyModalBody"></div></div>
+  <div id="playerModal" class="modal-bg hidden" onclick="if(event.target===this)app.closePlayer()"><div class="modal-card" id="playerModalBody"></div></div>
+  <div id="celebModal" class="modal-bg hidden" onclick="if(event.target===this)app.closeCeleb()"><div class="modal-card celeb-card" id="celebModalBody"></div></div>
 
   <nav class="nav">
     <button id="navFeed" class="active" onclick="app.switchTab('Feed')"><span class="ico">🔥</span>Feed</button>
@@ -245,6 +251,6 @@
   </nav>
 </div>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
