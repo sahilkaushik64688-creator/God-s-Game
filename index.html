@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>God's Game — Squad Fitness RPG</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
 <div id="toast" class="toast hidden"></div>
@@ -83,7 +83,7 @@
     <section id="tabTrain" class="hidden">
       <div class="seg">
         <button id="modeGym" class="active" onclick="app.setTrainMode('gym')">🏋️ Gym</button>
-        <button id="modeHome" class="active" onclick="app.setTrainMode('home')">🏠 Home</button>
+        <button id="modeHome" onclick="app.setTrainMode('home')">🏠 Home</button>
         <button id="modeCardio" onclick="app.setTrainMode('cardio')">🏃 Cardio</button>
       </div>
       <div id="strengthBox" class="card">
@@ -163,7 +163,10 @@
       </div>
       <button class="btn btn-primary" style="margin-bottom:12px;" onclick="app.toggleRoutineForm()">+ Create New Plan</button>
       <div id="routineForm" class="card hidden">
-        <div class="card-title"><span>📋 New Workout Plan</span></div>
+        <div class="card-title">
+          <span id="rtFormTitle">📋 New Workout Plan</span>
+          <button class="btn btn-ghost btn-sm" onclick="app.closeRoutineForm()">✕</button>
+        </div>
         <input id="rtName" type="text" placeholder="Plan Name (e.g. Chest & Back)" />
         <div class="row">
           <select id="rtType"><option value="gym">🏋️ Gym</option><option value="home">🏠 Home</option></select>
@@ -242,6 +245,6 @@
   </nav>
 </div>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
