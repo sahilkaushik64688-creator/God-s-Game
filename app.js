@@ -9,7 +9,7 @@ import {
 } from "./views.js";
 
 const st = {
-  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "",
+  authMode: "login", trainMode: "gym", rankMode: "weekly", planScope: "global", meFilter: "all", meExFilter: "", graphRange: "30d", meDay: -1, planName: "", editRoutineId: "",
   currentUser: null, myProfile: null, allUsers: [], feedPosts: [], myWorkouts: [], routines: [],
   exerciseRows: [{ name: "", setsList: [{ reps: 12, weight: 20 }] }], rtExRows: [],
   openComments: new Set(), unsubs: []
@@ -26,8 +26,7 @@ onAuthStateChanged(auth, async (user) => {
   const snap = await getDoc(doc(db, "users", user.uid));
   if (!snap.exists()) {
     $("authErr").textContent = "Account missing squad profile.";
-    $("authScreen").classList.remove("hidden");
-    await signOut(auth); return;
+    $("authScreen").classList.remove("hidden"); await signOut(auth); return;
   }
   $("authScreen").classList.add("hidden"); $("mainApp").classList.remove("hidden");
   st.unsubs.push(onSnapshot(collection(db, "users"), (s) => {
@@ -203,9 +202,27 @@ window.app = {
   },
   setRankMode(m) { st.rankMode = m; $("rankWeekly").classList.toggle("active", m === "weekly"); $("rankAll").classList.toggle("active", m === "alltime"); renderRanks(st); },
   setPlanScope(s) { st.planScope = s; $("planGlobal").classList.toggle("active", s === "global"); $("planPersonal").classList.toggle("active", s === "personal"); renderRoutines(st); },
+  closeRoutineForm() {
+    st.editRoutineId = ""; $("rtName").value = ""; if ($("rtDay")) $("rtDay").value = "";
+    st.rtExRows = []; if ($("rtFormTitle")) $("rtFormTitle").textContent = "📋 New Workout Plan";
+    $("routineForm").classList.add("hidden");
+  },
   toggleRoutineForm() {
-    $("routineForm").classList.toggle("hidden"); $("rtScope").value = st.planScope;
-    if (!st.rtExRows.length) { st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st); }
+    if (!$("routineForm").classList.contains("hidden")) return app.closeRoutineForm();
+    st.editRoutineId = ""; if ($("rtFormTitle")) $("rtFormTitle").textContent = "📋 New Workout Plan";
+    $("rtName").value = ""; $("rtScope").value = st.planScope; if ($("rtDay")) $("rtDay").value = "";
+    st.rtExRows = [{ name: "", sets: 3, reps: 10 }]; renderRtFormRows(st);
+    $("routineForm").classList.remove("hidden");
+  },
+  editRoutine(id) {
+    const r = st.routines.find(x => x.id === id); if (!r || r.uid !== st.currentUser?.uid) return;
+    st.editRoutineId = id; if ($("rtFormTitle")) $("rtFormTitle").textContent = "✏️ Edit Workout Plan";
+    $("rtName").value = r.name || ""; $("rtType").value = r.type || "gym"; $("rtScope").value = r.scope || "global";
+    if ($("rtDay")) $("rtDay").value = r.dayName || "";
+    st.rtExRows = (r.exercises || []).map(e => ({ name: e.name || "", sets: e.sets || 3, reps: e.reps || 10 }));
+    if (!st.rtExRows.length) st.rtExRows = [{ name: "", sets: 3, reps: 10 }];
+    renderRtFormRows(st); $("routineForm").classList.remove("hidden");
+    $("routineForm").scrollIntoView({ behavior: "smooth", block: "start" });
   },
   addRoutineExRow() { st.rtExRows.push({ name: "", sets: 3, reps: 10 }); renderRtFormRows(st); },
   updateRtEx(i, k, v) { st.rtExRows[i][k] = v; },
@@ -214,9 +231,11 @@ window.app = {
     const name = $("rtName").value.trim(), type = $("rtType").value, scope = $("rtScope").value, dayName = $("rtDay")?.value || "";
     const valid = st.rtExRows.filter(e => e.name.trim()).map(e => ({ name: e.name.trim(), sets: Number(e.sets) || 3, reps: Number(e.reps) || 10 }));
     if (!name || !valid.length) return showToast("⚠️ Add plan name & exercise!");
+    const oldId = st.editRoutineId;
     await addDoc(collection(db, "routines"), { uid: st.currentUser.uid, creatorName: st.myProfile.name, name, type, scope, dayName, exercises: valid, createdAt: serverTimestamp() });
-    $("rtName").value = ""; if ($("rtDay")) $("rtDay").value = ""; st.rtExRows = []; $("routineForm").classList.add("hidden"); app.setPlanScope(scope);
-    showToast(scope === "personal" ? "🔒 Saved to Personal!" : "🌍 Shared to Global!");
+    if (oldId) await deleteDoc(doc(db, "routines", oldId));
+    app.closeRoutineForm(); app.setPlanScope(scope);
+    showToast(oldId ? "✅ Plan updated!" : (scope === "personal" ? "🔒 Saved to Personal!" : "🌍 Shared to Global!"));
   },
   async sharePlanGlobal(id) {
     const r = st.routines.find(x => x.id === id); if (!r) return;
