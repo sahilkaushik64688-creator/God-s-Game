@@ -6,8 +6,6 @@ import {
 import { FULL_DAYS } from "./me.js";
 import { renderHUD, renderFeed, renderTrainBuilder, renderFuel, renderRanks, renderRtFormRows, renderRoutines, renderMe, renderPlayerModal, renderStoryModal } from "./views.js";
 import { attachExtras } from "./extras.js";
-import { getPlayerTitleData } from "./titles.js";
-import { showWorldAnnouncement, closeWorldAnnouncement } from "./announcement.js";
 
 const st = {
   authMode:"login", trainMode:"gym", rankMode:"weekly", planScope:"global", meFilter:"all", meExFilter:"", graphRange:"30d", meDay:-1, planName:"", editRoutineId:"", calOffset:0, viewPlayerUid:"", playerCalOffset:0,
@@ -30,8 +28,6 @@ onAuthStateChanged(auth, async (user) => {
   }));
   st.unsubs.push(onSnapshot(query(collection(db, "workouts"), orderBy("createdAt","desc"), limit(60)), (s) => {
     st.feedPosts = s.docs.map(d => ({ id:d.id, ...d.data() })); renderFeed(st);
-    const ann = st.feedPosts.find(p => p.isPowerful && p.type!=="story" && p.createdAt?.seconds && (Date.now()/1000 - p.createdAt.seconds) < 43200);
-    if (ann) showWorldAnnouncement({ id:ann.id, userName:ann.userName, title:ann.annTitle||"Sovereign", rank:ann.annRank||"KINGx", workoutName:ann.planName||(ann.type==="cardio"?ann.activity:`${ann.type.toUpperCase()} Workout`), xp:ann.xpEarned||0 });
   }));
   st.unsubs.push(onSnapshot(query(collection(db, "workouts"), where("uid","==",user.uid), limit(500)), (s) => {
     st.myWorkouts = s.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
@@ -68,7 +64,7 @@ window.app = {
         if (!name) throw new Error("Enter your Warrior Name.");
         if (code!==INVITE_CODE) throw new Error("Wrong Squad Invite Code!");
         const cred = await createUserWithEmailAndPassword(auth,email,pass);
-        await setDoc(doc(db,"users",cred.user.uid), { name,email,inviteCode:code,xp:0,weeklyXp:0,weekKey:getWeekKey(),streak:0,bestStreak:0,lastWorkoutDate:"",gymCount:0,homeCount:0,cardioCount:0,totalVolumeKg:0,totalCardioKm:0,prsHit:0,waterGoalsHit:0,cheersGiven:0,waterGoal:3000,calGoal:2200,prs:{},prDetails:{},dp:"",restDays:{},workoutDays:{},lineage:"human" });
+        await setDoc(doc(db,"users",cred.user.uid), { name,email,inviteCode:code,xp:0,weeklyXp:0,weekKey:getWeekKey(),streak:0,bestStreak:0,lastWorkoutDate:"",gymCount:0,homeCount:0,cardioCount:0,totalVolumeKg:0,totalCardioKm:0,prsHit:0,waterGoalsHit:0,cheersGiven:0,waterGoal:3000,calGoal:2200,prs:{},prDetails:{},dp:"",restDays:{},workoutDays:{} });
       }
     } catch (e) { $("authErr").textContent = e.code==="auth/invalid-credential"?"Wrong email or password.":e.code==="auth/email-already-in-use"?"Email already exists! Tap Login.":e.message; }
   },
@@ -103,17 +99,15 @@ window.app = {
     });
     const extra={prs,prDetails,prsHit:(st.myProfile.prsHit||0)+newPrs.length,totalVolumeKg:(st.myProfile.totalVolumeKg||0)+Math.round(vol)};
     extra[isGym?"gymCount":"homeCount"]=(st.myProfile[isGym?"gymCount":"homeCount"]||0)+1;
-    const td=getPlayerTitleData(st.myProfile);
     const xp=await applyWorkoutRewards(40+sets*10+Math.min(60,Math.floor(vol/150))+newPrs.length*35,extra,newPrs);
-    await addDoc(collection(db,"workouts"), { uid:st.currentUser.uid,userName:st.myProfile.name,type:st.trainMode,planName:st.planName||"",dayIdx,dayName,exercises:valid,prs:newPrs,note:$("workoutNote").value.trim(),xpEarned:xp,isPowerful:td.isPowerful,annTitle:td.title,annRank:td.rank,cheers:[],comments:[],createdAt:serverTimestamp() });
+    await addDoc(collection(db,"workouts"), { uid:st.currentUser.uid,userName:st.myProfile.name,type:st.trainMode,planName:st.planName||"",dayIdx,dayName,exercises:valid,prs:newPrs,note:$("workoutNote").value.trim(),xpEarned:xp,cheers:[],comments:[],createdAt:serverTimestamp() });
     st.planName=""; st.exerciseRows=[{name:"",setsList:[{reps:12,weight:isGym?20:0}]}]; $("workoutNote").value=""; renderTrainBuilder(st); app.switchTab("Feed");
   },
   async logCardio() {
     const activity=$("cardioType").value, dist=Number($("cardioDist").value)||0, mins=Number($("cardioMins").value)||0, dayIdx=new Date().getDay(), dayName=FULL_DAYS[dayIdx];
     if (dist<=0 && mins<=0) return showToast("⚠️ Enter distance or time!");
-    const td=getPlayerTitleData(st.myProfile);
     const xp=await applyWorkoutRewards(Math.round(35+dist*25+mins*1.5),{cardioCount:(st.myProfile.cardioCount||0)+1,totalCardioKm:Number(((st.myProfile.totalCardioKm||0)+dist).toFixed(2))});
-    await addDoc(collection(db,"workouts"), { uid:st.currentUser.uid,userName:st.myProfile.name,type:"cardio",dayIdx,dayName,activity,distance:dist,duration:mins,note:$("cardioNote").value.trim(),xpEarned:xp,isPowerful:td.isPowerful,annTitle:td.title,annRank:td.rank,cheers:[],comments:[],createdAt:serverTimestamp() });
+    await addDoc(collection(db,"workouts"), { uid:st.currentUser.uid,userName:st.myProfile.name,type:"cardio",dayIdx,dayName,activity,distance:dist,duration:mins,note:$("cardioNote").value.trim(),xpEarned:xp,cheers:[],comments:[],createdAt:serverTimestamp() });
     $("cardioDist").value=""; $("cardioMins").value=""; $("cardioNote").value=""; app.switchTab("Feed");
   },
   async deleteWorkout(id) {
@@ -196,14 +190,9 @@ window.app = {
   setMeDay(d) { st.meDay=d; renderMe(st); },
   setMeExercise(k) { st.meExFilter=k; renderMe(st); },
   setGraphRange(r) { st.graphRange=r; renderMe(st); },
-  openPlayer(uid) {
-    const u=st.allUsers.find(x=>x.uid===uid), td=getPlayerTitleData(u);
-    navigator.vibrate?.(td.isPowerful?[90,40,140,40,180]:[40,20,70]);
-    st.viewPlayerUid=uid; st.playerCalOffset=0; renderPlayerModal(st,uid);
-  },
+  openPlayer(uid) { st.viewPlayerUid=uid; st.playerCalOffset=0; renderPlayerModal(st,uid); },
   closePlayer() { $("playerModal").classList.add("hidden"); },
-  closeCeleb() { $("celebModal").classList.add("hidden"); },
-  closeWorldAnnounce(id) { closeWorldAnnouncement(id); }
+  closeCeleb() { $("celebModal").classList.add("hidden"); }
 };
 attachExtras(window.app, st);
 renderTrainBuilder(st);
