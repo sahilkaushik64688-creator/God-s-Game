@@ -5,6 +5,7 @@ import { ensureLibrary, setLibGroup, setLibEquip, setLibQuery, openExModal, clos
 import { openCoachModal, closeCoachModal, generateCoachPlan, saveCoachWeek } from "./planner.js";
 import { openProPlans, viewProPlan, saveProPlan } from "./proplans.js";
 import { initHelp, openHelp, closeHelp, startTour, finishTour } from "./help.js";
+import { initChat, toggleChatBox, sendChatMsg, delChatMsg } from "./chat.js";
 
 const KING_TITLES_LIST = [
   { id: "DangerLord07", icon: "🔥", desc: "Supreme Sovereign of Crushing Iron & PRs" },
@@ -87,6 +88,9 @@ export function attachExtras(app, st) {
     startTour() { startTour(0); },
     tourStep(n) { startTour(n); },
     finishTour() { finishTour(); },
+    toggleChatBox() { toggleChatBox(); },
+    sendChatMsg() { sendChatMsg(); },
+    delChatMsg(at) { delChatMsg(at); },
 
     openLineageModal() {
       const m = ensureModal("lineageModal");
@@ -143,5 +147,6 @@ export function attachExtras(app, st) {
     }
   });
   initHelp();
+  initChat(st);
 }
 export const EXTRAS_READY = true;
