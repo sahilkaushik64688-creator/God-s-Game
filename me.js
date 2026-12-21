@@ -1,4 +1,4 @@
-import { $, esc, getTodayKey, getLevelInfo, getRankTier, getBadges, avatarHtml, computeUniqueTitles, formatEx, formatTime } from "./helpers.js";
+import { $, esc, getTodayKey, getLevelInfo, getRankTier, getBadges, avatarHtml, computeUniqueTitles, formatEx, formatTime, LINEAGES } from "./helpers.js";
 
 export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -54,7 +54,35 @@ function renderGraph(pts) {
 export function renderMe(st) {
   const p = st.myProfile; if (!p) return;
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(p.xp || 0).level, tier = getRankTier(lv);
-  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button><button class="btn btn-ghost btn-sm" onclick="app.openSettings()">⚙️</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div><div style="font-weight:800;font-size:13px;margin:10px 0 6px;">🏆 Squad Badges</div><div class="badge-grid">${getBadges(p).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+  const race = p.lineage || "human", lin = LINEAGES[race] || LINEAGES.human;
+  const isKing = race === "kingx";
+  const kingBtn = isKing ? `<button class="btn btn-ghost btn-sm" style="border-color:#c084fc;color:#c084fc;" onclick="app.openKingModal()">👑 Titles</button>` : "";
+
+  $("meStatsCard").innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      ${avatarHtml(p, 58)}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:900;font-size:16px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;">
+          <span class="title-badge" style="border-color:${lin.color};color:${lin.color};background:rgba(255,255,255,0.06);">🧬 ${lin.icon} ${lin.name}</span>
+          <span class="title-badge" style="color:#7dd3fc;">🏅 ${esc(titles[p.uid] || "Warrior")}</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      <button class="btn btn-ghost btn-sm" onclick="app.openLineageModal()">🧬 Origin</button>
+      ${kingBtn}
+      <button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button>
+      <button class="btn btn-ghost btn-sm" onclick="app.openSettings()">⚙️ Settings</button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div>
+      <div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div>
+      <div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div>
+      <div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div>
+    </div>
+    <div style="font-weight:800;font-size:13px;margin:10px 0 6px;">🏆 Squad Badges</div>
+    <div class="badge-grid">${getBadges(p).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
 
   const counts = { ...(p.workoutDays || {}) };
   st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => { if (w.createdAt?.toDate) { const k = getTodayKey(w.createdAt.toDate()); counts[k] = Math.max(counts[k] || 0, 1); } });
