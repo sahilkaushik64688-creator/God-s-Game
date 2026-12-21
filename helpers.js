@@ -1,7 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { computeUniqueTitles, LINEAGES } from "./titles.js";
 
 export const INVITE_CODE = "GODGAME77";
 const firebaseConfig = {
@@ -17,7 +16,6 @@ const fbApp = initializeApp(firebaseConfig);
 export const auth = getAuth(fbApp);
 export const db = getFirestore(fbApp);
 export { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, doc, setDoc, getDoc, updateDoc, addDoc, deleteDoc, collection, query, where, orderBy, limit, onSnapshot, arrayUnion, arrayRemove, serverTimestamp };
-export { computeUniqueTitles, LINEAGES };
 
 export const GYM_PRESETS = ["Bench Press", "Squat", "Deadlift", "Overhead Press", "Lat Pulldown", "Barbell Row", "Bicep Curl", "Leg Press"];
 export const HOME_PRESETS = ["Push-ups", "Bodyweight Squats", "Pull-ups", "Lunges", "Plank (sec)", "Burpees", "Pike Push-ups", "Crunches"];
@@ -68,10 +66,37 @@ export function getBadges(u) {
 }
 export function avatarHtml(u, size = 36) {
   const tier = getRankTier(getLevelInfo(u?.xp || 0).level).cls;
-  const isKing = u?.lineage === "kingx";
-  const kingGlow = isKing ? "box-shadow:0 0 14px rgba(168,85,247,0.75), inset 0 0 8px rgba(56,189,248,0.7);border-color:#c084fc !important;" : "";
   const inner = u?.dp ? `<img src="${u.dp}" alt="" />` : esc((u?.name || "?")[0].toUpperCase());
-  return `<div class="avatar ${tier}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;${kingGlow}">${inner}</div>`;
+  return `<div class="avatar ${tier}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;">${inner}</div>`;
+}
+export function computeUniqueTitles(users) {
+  const sorted = [...users].sort((a, b) => (b.xp || 0) - (a.xp || 0));
+  const used = new Set(), map = {};
+  for (const u of sorted) {
+    const g = u.gymCount || 0, h = u.homeCount || 0, c = u.cardioCount || 0, tot = g + h + c;
+    const list = [];
+    if (tot === 0) list.push("Awakened Rookie", "Fresh Challenger", "Day-One Initiate");
+    else {
+      if (g > 0 && h > 0 && c > 0) list.push("Hybrid God", "Omni-Athlete", "Tri-Mode Beast");
+      if ((u.prsHit || 0) >= 3) list.push("PR Destroyer", "Limit Breaker", "Record Shatterer");
+      if ((u.streak || 0) >= 7) list.push("Unstoppable Flame", "Eternal Grinder", "Iron Discipline");
+      if (g >= h && g >= c && g > 0) {
+        if ((u.totalVolumeKg || 0) >= 10000) list.push("Titan of Iron", "Gravity Crusher");
+        list.push("Iron Warlord", "Gym Gladiator", "Heavy Lifter");
+      }
+      if (c >= g && c >= h && c > 0) {
+        if ((u.totalCardioKm || 0) >= 25) list.push("Speed Demon", "Sonic Strider");
+        list.push("Road Phantom", "Endurance Engine", "Cardio King");
+      }
+      if (h >= g && h >= c && h > 0) list.push("Calisthenics Monk", "Home Warrior", "Shadow Grinder", "Floor General");
+      if ((u.waterGoalsHit || 0) >= 5) list.push("Clean Machine", "Hydro Alchemist");
+      if ((u.cheersGiven || 0) >= 10) list.push("Squad Hype Boss", "Morale Commander");
+      list.push("Arena Fighter", "Rising Legend", "Relentless Soul");
+    }
+    let picked = list.find(t => !used.has(t)) || `${list[0]} • Lv.${getLevelInfo(u.xp || 0).level}`;
+    used.add(picked); map[u.uid] = picked;
+  }
+  return map;
 }
 export function compressImage(file, maxPx = 720, quality = 0.65) {
   return new Promise((resolve, reject) => {
