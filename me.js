@@ -41,20 +41,20 @@ export function buildMonthCal(counts, rest, lastDate, off = 0, readOnly = false)
   return { html, doneC, restC, missC };
 }
 
-function renderGraph(pts) {
+function renderGraph(pts, unit = "kg") {
   if (!pts || pts.length < 2) return `<div class="muted" style="text-align:center;padding:8px 0;">Log 2+ sessions in this range to see graph!</div>`;
   const vals = pts.map(p => p.val), maxW = Math.max(...vals), minW = Math.min(...vals), rng = (maxW - minW) || 1;
   const w = 320, h = 100, pad = 24, step = (w - pad * 2) / (pts.length - 1);
   const cs = pts.map((p, i) => ({ x: Math.round(pad + i * step), y: Math.round(h - pad - ((p.val - minW) / rng) * (h - pad * 2)), val: p.val, lbl: p.lbl }));
   const d = cs.reduce((a, c, i) => i ? `${a} L ${c.x} ${c.y}` : `M ${c.x} ${c.y}`, "");
-  const dots = cs.map(c => `<circle cx="${c.x}" cy="${c.y}" r="3.5" fill="#38bdf8"/><text x="${c.x}" y="${c.y-6}" font-size="9" fill="#f3f6fc" text-anchor="middle" font-weight="bold">${c.val}kg</text><text x="${c.x}" y="${h-4}" font-size="8" fill="#8fa3c7" text-anchor="middle">${c.lbl}</text>`).join("");
+  const dots = cs.map(c => `<circle cx="${c.x}" cy="${c.y}" r="3.5" fill="#38bdf8"/><text x="${c.x}" y="${c.y-6}" font-size="9" fill="#f3f6fc" text-anchor="middle" font-weight="bold">${c.val}${unit}</text><text x="${c.x}" y="${h-4}" font-size="8" fill="#8fa3c7" text-anchor="middle">${c.lbl}</text>`).join("");
   return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#253252" stroke-width="1"/><path d="${d}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>${dots}</svg>`;
 }
 
 export function renderMe(st) {
   const p = st.myProfile; if (!p) return;
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(p.xp || 0).level, tier = getRankTier(lv);
-  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge">🏅 ${esc(titles[p.uid]||"Warrior")}</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button><button class="btn btn-ghost btn-sm" onclick="app.openSettings()">⚙️</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div><div style="font-weight:800;font-size:13px;margin:10px 0 6px;">🏆 Squad Badges</div><div class="badge-grid">${getBadges(p).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+  $("meStatsCard").innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">${avatarHtml(p, 58)}<div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:17px;">${esc(p.name)} • ${tier.icon} Lv.${lv}</div><span class="title-badge" style="cursor:pointer;" onclick="app.openTitleInfo('${p.uid}')">🏅 ${esc(titles[p.uid]||"Warrior")} ⓘ</span></div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="app.pickDp()">📷 DP</button><button class="btn btn-ghost btn-sm" onclick="app.openSettings()">⚙️</button></div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(p.gymCount||0)+(p.homeCount||0)+(p.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${p.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${p.totalVolumeKg||0} kg</div><div class="muted">Lifted</div></div><div class="stat-box"><div class="stat-val">${p.prsHit||0} 🏆</div><div class="muted">PRs Hit</div></div></div><div style="font-weight:800;font-size:13px;margin:10px 0 6px;">🏆 Squad Badges</div><div class="badge-grid">${getBadges(p).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
 
   const counts = { ...(p.workoutDays || {}) };
   st.myWorkouts.filter(w => w.type !== "story" && w.type !== "photo").forEach(w => { if (w.createdAt?.toDate) { const k = getTodayKey(w.createdAt.toDate()); counts[k] = Math.max(counts[k] || 0, 1); } });
@@ -81,14 +81,15 @@ export function renderMe(st) {
     $("meExSelect").innerHTML = keys.map(k => `<option value="${esc(k)}" ${k===st.meExFilter?"selected":""}>${esc(exMap[k].label)} (${exMap[k].sessions.length}x)</option>`).join("");
     const cur = exMap[st.meExFilter]; let bW = 0, bR = 0;
     cur.sessions.forEach(s => (Array.isArray(s.ex.setsList) ? s.ex.setsList : [{ reps: s.ex.reps||0, weight: s.ex.weight||0 }]).forEach(x => { if ((x.weight||0)>bW) bW=x.weight||0; if ((x.reps||0)>bR) bR=x.reps||0; }));
+    const useReps = bW === 0, unit = useReps ? "r" : "kg", unitLbl = useReps ? "reps" : "kg";
     const nowS = Date.now()/1000, rng = st.graphRange==="30d" ? 30*86400 : st.graphRange==="1y" ? 365*86400 : Infinity;
     const pts = [...cur.sessions].sort((a,b)=>a.ts-b.ts).filter(s=>(nowS-s.ts)<=rng).map(s => {
-      let mW = 0; (Array.isArray(s.ex.setsList)?s.ex.setsList:[{weight:s.ex.weight||0}]).forEach(x=>{if((x.weight||0)>mW)mW=x.weight||0;});
-      const dt = s.ts ? new Date(s.ts*1000) : new Date(); return { val: mW, lbl: `${dt.getDate()}/${dt.getMonth()+1}` };
+      let mV = 0; (Array.isArray(s.ex.setsList)?s.ex.setsList:[{weight:s.ex.weight||0,reps:s.ex.reps||0}]).forEach(x=>{ const v = useReps ? (x.reps||0) : (x.weight||0); if (v>mV) mV=v; });
+      const dt = s.ts ? new Date(s.ts*1000) : new Date(); return { val: mV, lbl: `${dt.getDate()}/${dt.getMonth()+1}` };
     });
     const diff = pts.length >= 2 ? pts[pts.length-1].val - pts[0].val : null;
-    const tr = diff === null ? "" : diff > 0 ? `<span class="trend-pill trend-up">📈 Improving (+${diff} kg)</span>` : diff < 0 ? `<span class="trend-pill trend-down">📉 Declining (${diff} kg)</span>` : `<span class="trend-pill trend-flat">⚖️ Steady (${pts[0].val} kg)</span>`;
-    $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best: <b style="color:var(--gold)">${bW} kg</b></span><span>Max Reps: <b style="color:var(--cyan)">${bR}</b></span></div><div class="seg" style="margin:8px 0 4px;"><button class="${st.graphRange==='30d'?'active':''}" onclick="app.setGraphRange('30d')">30 Days</button><button class="${st.graphRange==='1y'?'active':''}" onclick="app.setGraphRange('1y')">1 Year</button><button class="${st.graphRange==='all'?'active':''}" onclick="app.setGraphRange('all')">All Time</button></div><div>${tr}</div><div class="chart-box">${renderGraph(pts)}</div>${cur.sessions.slice(0,8).map(s=>`<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex,s.isGym)}</div>`).join("")}`;
+    const tr = diff === null ? "" : diff > 0 ? `<span class="trend-pill trend-up">📈 Improving (+${diff} ${unitLbl})</span>` : diff < 0 ? `<span class="trend-pill trend-down">📉 Declining (${diff} ${unitLbl})</span>` : `<span class="trend-pill trend-flat">⚖️ Steady (${pts[0].val} ${unitLbl})</span>`;
+    $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best: <b style="color:var(--gold)">${useReps ? "Bodyweight" : bW + " kg"}</b></span><span>Max Reps: <b style="color:var(--cyan)">${bR}</b></span></div><div class="seg" style="margin:8px 0 4px;"><button class="${st.graphRange==='30d'?'active':''}" onclick="app.setGraphRange('30d')">30 Days</button><button class="${st.graphRange==='1y'?'active':''}" onclick="app.setGraphRange('1y')">1 Year</button><button class="${st.graphRange==='all'?'active':''}" onclick="app.setGraphRange('all')">All Time</button></div><div>${tr}</div><div class="chart-box">${renderGraph(pts, unit)}</div>${cur.sessions.slice(0,8).map(s=>`<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex,s.isGym)}</div>`).join("")}`;
   }
 
   const sel = typeof st.meDay === "number" ? st.meDay : -1;
