@@ -4,14 +4,16 @@ import {
   $, getTodayKey, getYesterdayKey, getWeekKey, getLevelInfo, getRankTier, compressImage, showCelebration, showToast, getTodayFuel
 } from "./helpers.js";
 import { FULL_DAYS } from "./me.js";
-import { renderHUD, renderFeed, renderTrainBuilder, renderFuel, renderRanks, renderRtFormRows, renderRoutines, renderMe, renderPlayerModal, renderStoryModal } from "./views.js";
+import { renderHUD, renderFeed, renderTrainBuilder, renderFuel, renderRanks, renderRtFormRows, renderRoutines, renderMe, renderPlayerModal, renderTitleInfoModal, renderStoryModal } from "./views.js";
 import { attachExtras } from "./extras.js";
 
 const st = {
   authMode:"login", trainMode:"gym", rankMode:"weekly", planScope:"global", meFilter:"all", meExFilter:"", graphRange:"30d", meDay:-1, planName:"", editRoutineId:"", calOffset:0, viewPlayerUid:"", playerCalOffset:0,
   currentUser:null, myProfile:null, allUsers:[], feedPosts:[], myWorkouts:[], routines:[],
-  exerciseRows:[{ name:"", setsList:[{ reps:12, weight:20 }] }], rtExRows:[], openComments:new Set(), unsubs:[]
+  exerciseRows:[{ name:"", isBw:false, setsList:[{ reps:12, weight:20 }] }], rtExRows:[], openComments:new Set(), unsubs:[]
 };
+
+const isBwName = (n) => /back extension|pull-?up|push-?up|plank|crunch|leg raise|bench dip/i.test(n || "");
 
 onAuthStateChanged(auth, async (user) => {
   st.unsubs.forEach(u => u()); st.unsubs = [];
@@ -74,23 +76,27 @@ window.app = {
   async copyInvite() { try { await navigator.clipboard.writeText(INVITE_CODE); showToast(`🔑 Copied: ${INVITE_CODE}`); } catch { showToast(`🔑 Code: ${INVITE_CODE}`); } },
   switchTab(tab) { ["Feed","Train","Fuel","Ranks","Routines","Me","Lib"].forEach(t=>{ $("tab"+t)?.classList.toggle("hidden",t!==tab); $("nav"+t)?.classList.toggle("active",t===tab); }); if (tab==="Lib") window.app.ensureLib?.(); if (tab==="Train") renderTrainBuilder(st); },
   setTrainMode(m) { st.trainMode=m; $("modeGym").classList.toggle("active",m==="gym"); $("modeHome").classList.toggle("active",m==="home"); $("modeCardio").classList.toggle("active",m==="cardio"); $("strengthBox").classList.toggle("hidden",m==="cardio"); $("cardioBox").classList.toggle("hidden",m!=="cardio"); if (m!=="cardio") renderTrainBuilder(st); },
-  addExerciseRow(name="") { st.exerciseRows.push({name,setsList:[{reps:12,weight:st.trainMode==="gym"?20:0}]}); renderTrainBuilder(st); },
-  quickAddEx(name) { st.exerciseRows.push({name,setsList:[{reps:12,weight:st.trainMode==="gym"?20:0}]}); renderTrainBuilder(st); },
+  addExerciseRow(name="") { const bw=isBwName(name); st.exerciseRows.push({name,isBw:bw,setsList:[{reps:12,weight:st.trainMode==="gym"&&!bw?20:0}]}); renderTrainBuilder(st); },
+  quickAddEx(name) { const bw=isBwName(name); st.exerciseRows.push({name,isBw:bw,setsList:[{reps:12,weight:st.trainMode==="gym"&&!bw?20:0}]}); renderTrainBuilder(st); },
   updateExName(i,v) { st.exerciseRows[i].name=v; },
+  setExBw(i,isBw) { st.exerciseRows[i].isBw=!!isBw; if (isBw) (st.exerciseRows[i].setsList||[]).forEach(s=>s.weight=0); renderTrainBuilder(st); },
   removeExerciseRow(i) { st.exerciseRows.splice(i,1); renderTrainBuilder(st); },
-  addSet(i) { const sl=st.exerciseRows[i].setsList, last=sl[sl.length-1]||{reps:10,weight:0}; sl.push({reps:last.reps,weight:last.weight}); renderTrainBuilder(st); },
+  addSet(i) { const sl=st.exerciseRows[i].setsList, last=sl[sl.length-1]||{reps:10,weight:0}; sl.push({reps:last.reps,weight:st.exerciseRows[i].isBw?0:last.weight}); renderTrainBuilder(st); },
   removeSet(i,si) { st.exerciseRows[i].setsList.splice(si,1); renderTrainBuilder(st); },
   updateSet(i,si,k,v) { st.exerciseRows[i].setsList[si][k]=v; },
   async logWorkout() {
     const isGym=st.trainMode==="gym", dayIdx=new Date().getDay(), dayName=FULL_DAYS[dayIdx];
-    const valid = st.exerciseRows.map(e=>({name:(e.name||"").trim(),setsList:(e.setsList||[]).map(s=>({reps:Number(s.reps)||0,weight:isGym?(Number(s.weight)||0):0})).filter(s=>s.reps>0)})).filter(e=>e.name&&e.setsList.length>0);
+    const valid = st.exerciseRows.map(e=>{
+      const bw=!!e.isBw;
+      return { name:(e.name||"").trim(), isBw:bw, setsList:(e.setsList||[]).map(s=>({reps:Number(s.reps)||0,weight:isGym&&!bw?(Number(s.weight)||0):0,isBw:bw})).filter(s=>s.reps>0) };
+    }).filter(e=>e.name&&e.setsList.length>0);
     if (!valid.length) return showToast("⚠️ Add at least 1 exercise & reps!");
     let sets=0, vol=0; const newPrs=[], prs={...(st.myProfile.prs||{})}, prDetails={...(st.myProfile.prDetails||{})};
     valid.forEach(e=>{
       let best=e.setsList[0];
       e.setsList.forEach(s=>{ sets+=1; vol+=s.reps*s.weight; if (s.weight>best.weight||(s.weight===best.weight&&s.reps>best.reps)) best=s; });
       e.sets=e.setsList.length; e.reps=best.reps; e.weight=best.weight;
-      if (isGym && best.weight>0) {
+      if (isGym && !e.isBw && best.weight>0) {
         const k=e.name.toLowerCase();
         if (!prs[k]||best.weight>prs[k]) { if (prs[k]) newPrs.push(`${e.name} ${best.weight}kg`); prs[k]=best.weight; }
         const prev=prDetails[k];
@@ -101,7 +107,7 @@ window.app = {
     extra[isGym?"gymCount":"homeCount"]=(st.myProfile[isGym?"gymCount":"homeCount"]||0)+1;
     const xp=await applyWorkoutRewards(40+sets*10+Math.min(60,Math.floor(vol/150))+newPrs.length*35,extra,newPrs);
     await addDoc(collection(db,"workouts"), { uid:st.currentUser.uid,userName:st.myProfile.name,type:st.trainMode,planName:st.planName||"",dayIdx,dayName,exercises:valid,prs:newPrs,note:$("workoutNote").value.trim(),xpEarned:xp,cheers:[],comments:[],createdAt:serverTimestamp() });
-    st.planName=""; st.exerciseRows=[{name:"",setsList:[{reps:12,weight:isGym?20:0}]}]; $("workoutNote").value=""; renderTrainBuilder(st); app.switchTab("Feed");
+    st.planName=""; st.exerciseRows=[{name:"",isBw:false,setsList:[{reps:12,weight:isGym?20:0}]}]; $("workoutNote").value=""; renderTrainBuilder(st); app.switchTab("Feed");
   },
   async logCardio() {
     const activity=$("cardioType").value, dist=Number($("cardioDist").value)||0, mins=Number($("cardioMins").value)||0, dayIdx=new Date().getDay(), dayName=FULL_DAYS[dayIdx];
@@ -184,7 +190,7 @@ window.app = {
   },
   async sharePlanGlobal(id) { const r=st.routines.find(x=>x.id===id); if (!r) return; await addDoc(collection(db,"routines"),{uid:st.currentUser.uid,creatorName:st.myProfile.name,name:r.name,type:r.type,scope:"global",dayName:r.dayName||"",exercises:r.exercises||[],createdAt:serverTimestamp()}); app.setPlanScope("global"); showToast("🌍 Sent to Global!"); },
   async copyPlanPersonal(id) { const r=st.routines.find(x=>x.id===id); if (!r) return; await addDoc(collection(db,"routines"),{uid:st.currentUser.uid,creatorName:st.myProfile.name,name:r.name,type:r.type,scope:"personal",dayName:r.dayName||"",exercises:r.exercises||[],createdAt:serverTimestamp()}); app.setPlanScope("personal"); showToast("📥 Copied to Personal!"); },
-  startRoutine(id) { const r=st.routines.find(x=>x.id===id); if (!r) return; st.exerciseRows=r.exercises.map(e=>({name:e.name,setsList:Array.from({length:Math.max(1,e.sets||3)},()=>({reps:e.reps||10,weight:0}))})); app.setTrainMode(r.type||"gym"); st.planName=r.name||""; renderTrainBuilder(st); app.switchTab("Train"); showToast(`⚡ Loaded "${r.name}"!`); },
+  startRoutine(id) { const r=st.routines.find(x=>x.id===id); if (!r) return; st.exerciseRows=r.exercises.map(e=>({name:e.name,isBw:isBwName(e.name),setsList:Array.from({length:Math.max(1,e.sets||3)},()=>({reps:e.reps||10,weight:0}))})); app.setTrainMode(r.type||"gym"); st.planName=r.name||""; renderTrainBuilder(st); app.switchTab("Train"); showToast(`⚡ Loaded "${r.name}"!`); },
   async deleteRoutine(id) { await deleteDoc(doc(db,"routines",id)); showToast("🗑️ Removed"); },
   setMeFilter(f) { st.meFilter=f; ["all","gym","home","cardio"].forEach(k=>$("meF_"+k)?.classList.toggle("active",k===f)); renderMe(st); },
   setMeDay(d) { st.meDay=d; renderMe(st); },
@@ -192,6 +198,8 @@ window.app = {
   setGraphRange(r) { st.graphRange=r; renderMe(st); },
   openPlayer(uid) { st.viewPlayerUid=uid; st.playerCalOffset=0; renderPlayerModal(st,uid); },
   closePlayer() { $("playerModal").classList.add("hidden"); },
+  openTitleInfo(uid) { renderTitleInfoModal(st,uid); },
+  closeTitleInfo() { $("titleInfoModal")?.classList.add("hidden"); },
   closeCeleb() { $("celebModal").classList.add("hidden"); }
 };
 attachExtras(window.app, st);
