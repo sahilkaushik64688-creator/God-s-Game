@@ -25,9 +25,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;'
 export function getTodayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-export function getYesterdayKey() {
-  const d = new Date(); d.setDate(d.getDate() - 1); return getTodayKey(d);
-}
+export function getYesterdayKey() { const d = new Date(); d.setDate(d.getDate() - 1); return getTodayKey(d); }
 export function getWeekKey(date = new Date()) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
@@ -69,26 +67,43 @@ export function avatarHtml(u, size = 36) {
   const inner = u?.dp ? `<img src="${u.dp}" alt="" />` : esc((u?.name || "?")[0].toUpperCase());
   return `<div class="avatar ${tier}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;">${inner}</div>`;
 }
+
+export const TITLE_LIST = [
+  { names: ["Awakened Rookie", "Fresh Challenger", "Day-One Initiate"], meaning: "Just entered the arena and ready to begin.", rule: "0 workouts logged yet" },
+  { names: ["Hybrid God", "Omni-Athlete", "Tri-Mode Beast"], meaning: "Master of all styles — strength, bodyweight & stamina.", rule: "Log at least 1 Gym, 1 Home & 1 Cardio" },
+  { names: ["PR Destroyer", "Limit Breaker", "Record Shatterer"], meaning: "Constantly smashing past your heaviest weights.", rule: "Hit 3+ Personal Records (PRs)" },
+  { names: ["Unstoppable Flame", "Eternal Grinder", "Iron Discipline"], meaning: "Never skips a day — pure consistency.", rule: "Build a 7+ day workout streak" },
+  { names: ["Titan of Iron", "Gravity Crusher"], meaning: "A heavyweight beast moving mountains of iron.", rule: "Gym is your main style + 10,000+ kg lifted" },
+  { names: ["Iron Warlord", "Gym Gladiator", "Heavy Lifter"], meaning: "Rules the gym floor with heavy lifts.", rule: "Gym is your main workout style" },
+  { names: ["Speed Demon", "Sonic Strider"], meaning: "Lightning pace and elite stamina.", rule: "Cardio is your main style + 25+ km covered" },
+  { names: ["Road Phantom", "Endurance Engine", "Cardio King"], meaning: "Always on the move — high running/cycling stamina.", rule: "Cardio is your main workout style" },
+  { names: ["Calisthenics Monk", "Home Warrior", "Shadow Grinder", "Floor General"], meaning: "Builds strength anywhere using pure bodyweight.", rule: "Home is your main workout style" },
+  { names: ["Clean Machine", "Hydro Alchemist"], meaning: "Stays hydrated and disciplined every day.", rule: "Hit daily Water goal 5+ times" },
+  { names: ["Squad Hype Boss", "Morale Commander"], meaning: "Pushes and cheers every friend in the squad.", rule: "Send 10+ Cheers to friends" },
+  { names: ["Arena Fighter", "Rising Legend", "Relentless Soul"], meaning: "A balanced fighter climbing the ranks.", rule: "Backup title when top ones are already taken" }
+];
+
 export function computeUniqueTitles(users) {
   const sorted = [...users].sort((a, b) => (b.xp || 0) - (a.xp || 0));
   const used = new Set(), map = {};
   for (const u of sorted) {
     const g = u.gymCount || 0, h = u.homeCount || 0, c = u.cardioCount || 0, tot = g + h + c;
+    const gs = g * 1.5, hs = h * 1.5, cs = c;
     const list = [];
     if (tot === 0) list.push("Awakened Rookie", "Fresh Challenger", "Day-One Initiate");
     else {
       if (g > 0 && h > 0 && c > 0) list.push("Hybrid God", "Omni-Athlete", "Tri-Mode Beast");
       if ((u.prsHit || 0) >= 3) list.push("PR Destroyer", "Limit Breaker", "Record Shatterer");
       if ((u.streak || 0) >= 7) list.push("Unstoppable Flame", "Eternal Grinder", "Iron Discipline");
-      if (g >= h && g >= c && g > 0) {
+      if (gs >= hs && gs >= cs && g > 0) {
         if ((u.totalVolumeKg || 0) >= 10000) list.push("Titan of Iron", "Gravity Crusher");
         list.push("Iron Warlord", "Gym Gladiator", "Heavy Lifter");
       }
-      if (c >= g && c >= h && c > 0) {
+      if (cs >= gs && cs >= hs && c > 0) {
         if ((u.totalCardioKm || 0) >= 25) list.push("Speed Demon", "Sonic Strider");
         list.push("Road Phantom", "Endurance Engine", "Cardio King");
       }
-      if (h >= g && h >= c && h > 0) list.push("Calisthenics Monk", "Home Warrior", "Shadow Grinder", "Floor General");
+      if (hs >= gs && hs >= cs && h > 0) list.push("Calisthenics Monk", "Home Warrior", "Shadow Grinder", "Floor General");
       if ((u.waterGoalsHit || 0) >= 5) list.push("Clean Machine", "Hydro Alchemist");
       if ((u.cheersGiven || 0) >= 10) list.push("Squad Hype Boss", "Morale Commander");
       list.push("Arena Fighter", "Rising Legend", "Relentless Soul");
@@ -98,6 +113,12 @@ export function computeUniqueTitles(users) {
   }
   return map;
 }
+
+export function getTitleExplain(title) {
+  const clean = String(title || "").split(" • Lv.")[0];
+  return TITLE_LIST.find(t => t.names.includes(clean)) || TITLE_LIST[TITLE_LIST.length - 1];
+}
+
 export function compressImage(file, maxPx = 720, quality = 0.65) {
   return new Promise((resolve, reject) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -144,9 +165,9 @@ export function getTodayFuel(st) {
 }
 export function formatEx(e, isGym) {
   if (Array.isArray(e.setsList) && e.setsList.length) {
-    return e.setsList.map((s, i) => `S${i + 1}: ${s.reps}${isGym && s.weight > 0 ? `×${s.weight}kg` : " reps"}`).join(" | ");
+    return e.setsList.map((s, i) => `S${i + 1}: ${s.reps}${(e.isBw || s.isBw) ? " (BW)" : (isGym && s.weight > 0 ? `×${s.weight}kg` : " reps")}`).join(" | ");
   }
-  return `${e.sets} × ${e.reps}${isGym && e.weight > 0 ? ` @ ${e.weight}kg` : ""}`;
+  return `${e.sets} × ${e.reps}${e.isBw ? " (BW)" : (isGym && e.weight > 0 ? ` @ ${e.weight}kg` : "")}`;
 }
 export function formatTime(ts) {
   return ts?.toDate ? ts.toDate().toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Just now";
