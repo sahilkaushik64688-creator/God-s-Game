@@ -1,6 +1,7 @@
 import {
   GYM_PRESETS, HOME_PRESETS, $, esc, getTodayKey, getWeekKey, getLevelInfo,
-  getRankTier, getBadges, avatarHtml, computeUniqueTitles, getTodayFuel, formatEx, formatTime
+  getRankTier, getBadges, avatarHtml, computeUniqueTitles, TITLE_LIST, getTitleExplain,
+  getTodayFuel, formatEx, formatTime
 } from "./helpers.js";
 import { DAYS, FULL_DAYS, getDayIdx, buildMonthCal, renderMe } from "./me.js";
 
@@ -13,8 +14,10 @@ export function renderHUD(st) {
   $("hudAvatar").innerHTML = avatarHtml(p, 40);
   $("hudName").textContent = p.name;
   $("hudName").className = "player-name";
-  $("hudTitle").textContent = `🏅 ${titles[p.uid] || "Warrior"}`;
+  $("hudTitle").textContent = `🏅 ${titles[p.uid] || "Warrior"} ⓘ`;
   $("hudTitle").className = "title-badge";
+  $("hudTitle").style.cursor = "pointer";
+  $("hudTitle").onclick = () => window.app.openTitleInfo(p.uid);
   $("hudStreak").textContent = `🔥 ${streak}d`;
   $("hudTier").textContent = `${tier.icon} ${tier.name}`;
   $("hudTier").className = `pill ${tier.cls}`;
@@ -58,9 +61,13 @@ export function renderTrainBuilder(st) {
   $("quickChips").innerHTML = presets.map(n => `<span class="chip" onclick="app.quickAddEx('${esc(n)}')">+ ${esc(n)}</span>`).join("");
   $("exerciseRows").innerHTML = st.exerciseRows.map((ex, i) => `
     <div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;">
-      <div class="row" style="margin-bottom:8px;"><input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateExName(${i},this.value)" style="margin:0;" /><button class="btn btn-danger btn-sm" onclick="app.removeExerciseRow(${i})">✕</button></div>
+      <div class="row" style="margin-bottom:8px;gap:6px;">
+        <input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateExName(${i},this.value)" style="margin:0;" />
+        ${isGym ? `<select onchange="app.setExBw(${i},this.value==='bw')" style="width:auto;flex:0 0 auto;margin:0;padding:8px 8px;font-size:12px;"><option value="kg" ${!ex.isBw?"selected":""}>kg</option><option value="bw" ${ex.isBw?"selected":""}>BW</option></select>` : ""}
+        <button class="btn btn-danger btn-sm" onclick="app.removeExerciseRow(${i})">✕</button>
+      </div>
       ${(ex.setsList || []).map((s, si) => `
-        <div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">reps</span>${isGym ? `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>` : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
+        <div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">reps</span>${isGym ? (ex.isBw ? `<span class="title-badge" style="margin:0;">Bodyweight</span>` : `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>`) : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
       <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:4px;" onclick="app.addSet(${i})">+ Add Set</button>
     </div>`).join("");
 }
@@ -114,8 +121,27 @@ export function renderPlayerModal(st, uid) {
   const prObj = u.prDetails || {}, prKeys = Object.keys(prObj), oldPrs = Object.entries(u.prs || {});
   const prHtml = prKeys.length ? prKeys.sort().map(k => `<div class="pr-chip"><b>${esc(prObj[k].name || k)}</b><span style="color:var(--gold)">${prObj[k].weight} kg × ${prObj[k].reps}</span></div>`).join("")
     : oldPrs.length ? oldPrs.map(([k, w]) => `<div class="pr-chip"><b>${esc(k)}</b><span style="color:var(--gold)">${w} kg</span></div>`).join("") : `<div class="muted">No gym PRs logged yet.</div>`;
-  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u, 44)}<div><div>${esc(u.name)}</div><div class="muted">${tier.icon} ${tier.name} • Lv.${lv}</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:10px;"><span class="title-badge">🏅 ${esc(titles[u.uid]||"Warrior")}</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(u.gymCount||0)+(u.homeCount||0)+(u.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${u.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio</div></div></div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 Personal Records (PR Wall)</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Earned Badges</div><div class="badge-grid">${getBadges(u).map(b => `<div class="ach-badge ${b.ok ? "on" : ""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u, 44)}<div><div>${esc(u.name)}</div><div class="muted">${tier.icon} ${tier.name} • Lv.${lv}</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:10px;"><span class="title-badge" style="cursor:pointer;" onclick="app.openTitleInfo('${u.uid}')">🏅 ${esc(titles[u.uid]||"Warrior")} ⓘ</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(u.gymCount||0)+(u.homeCount||0)+(u.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${u.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio</div></div></div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 Personal Records (PR Wall)</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Earned Badges</div><div class="badge-grid">${getBadges(u).map(b => `<div class="ach-badge ${b.ok ? "on" : ""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
   $("playerModal").classList.remove("hidden");
+}
+
+export function renderTitleInfoModal(st, uid) {
+  const u = st.allUsers.find(x => x.uid === uid) || st.myProfile; if (!u) return;
+  const titles = computeUniqueTitles(st.allUsers), curTitle = titles[u.uid] || "Warrior";
+  const info = getTitleExplain(curTitle);
+  let m = $("titleInfoModal");
+  if (!m) {
+    m = document.createElement("div"); m.id = "titleInfoModal"; m.className = "modal-bg hidden";
+    m.onclick = (e) => { if (e.target === m) m.classList.add("hidden"); };
+    m.innerHTML = `<div class="modal-card" id="titleInfoBody"></div>`;
+    document.body.appendChild(m);
+  }
+  const allRows = TITLE_LIST.map(t => {
+    const active = t.names.includes(curTitle.split(" • Lv.")[0]);
+    return `<div class="pr-chip" style="flex-direction:column;gap:2px;${active?"border-color:#38bdf8;background:rgba(56,189,248,0.16);":""}"><b style="color:${active?"#7dd3fc":"#f4f7fd"}">${active?"✅ ":""}${t.names[0]}</b><span class="muted" style="font-size:11px;">${t.rule}</span></div>`;
+  }).join("");
+  $("titleInfoBody").innerHTML = `<div class="card-title"><span>🏅 Title Info</span><button class="btn btn-ghost btn-sm" onclick="app.closeTitleInfo()">✕</button></div><div class="card" style="background:var(--card2);border-color:#38bdf8;padding:12px;margin-bottom:10px;"><div style="font-size:17px;font-weight:900;color:#7dd3fc;">${esc(curTitle)}</div><div style="font-size:13px;color:#dbe2f0;margin:4px 0;">${esc(info.meaning)}</div><div class="muted"><b>Why ${esc(u.name)} got it:</b> ${esc(info.rule)}</div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${u.gymCount||0} / ${u.homeCount||0} / ${u.cardioCount||0}</div><div class="muted">Gym / Home / Cardio</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio Dist.</div></div><div class="stat-box"><div class="stat-val">${u.prsHit||0} 🏆 • ${u.streak||0}d</div><div class="muted">PRs • Streak</div></div></div><div class="muted" style="margin:6px 0 8px;">Each title is unique in your squad (higher XP gets first pick).</div><div style="font-weight:800;font-size:13px;margin-bottom:6px;">All Squad Titles:</div>${allRows}`;
+  m.classList.remove("hidden");
 }
 
 export function renderStoryModal(st, uid) {
