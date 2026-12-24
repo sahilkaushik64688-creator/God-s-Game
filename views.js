@@ -35,10 +35,8 @@ export function renderFeed(st) {
   $("storyStrip").innerHTML = [`<div class="story-item" onclick="app.pickStory()"><div class="story-ring"><div class="story-plus">+</div>${avatarHtml(st.myProfile, 52)}</div><div class="story-name">Add Story</div></div>`,
     ...Object.keys(storyMap).map(uid => `<div class="story-item" onclick="app.openStory('${uid}')"><div class="story-ring has-story">${avatarHtml(byId[uid]||{name:"Warrior"}, 52)}</div><div class="story-name">${uid === st.currentUser?.uid ? "Your Story" : esc((byId[uid]||{}).name||"Warrior")}</div></div>`)
   ].join("");
-
   const active = st.allUsers.filter(u => u.lastWorkoutDate === today);
   $("todayStrip").innerHTML = active.length ? active.map(u => `<div class="story-item" style="width:58px;" onclick="app.openPlayer('${u.uid}')">${avatarHtml(u, 42)}<div class="story-name" style="margin-top:3px;">${esc(u.name)}</div></div>`).join("") : `<span class="muted">No one trained today yet — be first!</span>`;
-
   const posts = st.feedPosts.filter(p => p.type !== "story" && p.type !== "photo");
   if (!posts.length) { $("feedList").innerHTML = `<div class="card muted" style="text-align:center;">No workouts logged yet. Tap <b>Log Workout</b> to start!</div>`; return; }
   $("feedList").innerHTML = posts.map(p => {
@@ -59,17 +57,27 @@ export function renderTrainBuilder(st) {
   const isGym = st.trainMode === "gym", presets = isGym ? GYM_PRESETS : HOME_PRESETS;
   $("strengthTitle").textContent = st.planName ? `${isGym ? "🏋️" : "🏠"} ${st.planName}` : (isGym ? "🏋️ Log Gym Workout" : "🏠 Log Home Workout");
   $("quickChips").innerHTML = presets.map(n => `<span class="chip" onclick="app.quickAddEx('${esc(n)}')">+ ${esc(n)}</span>`).join("");
-  $("exerciseRows").innerHTML = st.exerciseRows.map((ex, i) => `
-    <div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;">
+  $("exerciseRows").innerHTML = st.exerciseRows.map((ex, i) => {
+    const drops = (isGym && !ex.isBw && Array.isArray(ex.dropSets)) ? ex.dropSets.map((ds, di) => `
+      <div style="background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.35);border-radius:10px;padding:8px;margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;color:#fda4af;">🔥 Drop Set (No Rest • Failure)</span><button class="btn btn-danger btn-sm" style="padding:3px 7px;font-size:10px;" onclick="app.removeDropSet(${i},${di})">✕</button></div>
+        ${(ds.steps || []).map((s, si) => `<div class="set-row"><span class="set-lbl" style="color:#fb7185;">D${si+1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateDropStep(${i},${di},${si},'reps',this.value)" /><span class="set-unit">reps</span><input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateDropStep(${i},${di},${si},'weight',this.value)" /><span class="set-unit">kg</span>${ds.steps.length>1?`<button class="btn btn-danger btn-sm" onclick="app.removeDropStep(${i},${di},${si})">✕</button>`:""}</div>`).join("")}
+        <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:4px;font-size:11px;" onclick="app.addDropStep(${i},${di})">+ Add Drop</button>
+      </div>`).join("") : "";
+    return `<div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;">
       <div class="row" style="margin-bottom:8px;gap:6px;">
         <input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateExName(${i},this.value)" style="margin:0;" />
-        ${isGym ? `<select onchange="app.setExBw(${i},this.value==='bw')" style="width:auto;flex:0 0 auto;margin:0;padding:8px 8px;font-size:12px;"><option value="kg" ${!ex.isBw?"selected":""}>kg</option><option value="bw" ${ex.isBw?"selected":""}>BW</option></select>` : ""}
+        ${isGym ? `<select onchange="app.setExBw(${i},this.value==='bw')" style="width:auto;flex:0 0 auto;margin:0;padding:8px;font-size:12px;"><option value="kg" ${!ex.isBw?"selected":""}>kg</option><option value="bw" ${ex.isBw?"selected":""}>BW</option></select>` : ""}
         <button class="btn btn-danger btn-sm" onclick="app.removeExerciseRow(${i})">✕</button>
       </div>
-      ${(ex.setsList || []).map((s, si) => `
-        <div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">reps</span>${isGym ? (ex.isBw ? `<span class="title-badge" style="margin:0;">Bodyweight</span>` : `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>`) : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
-      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:4px;" onclick="app.addSet(${i})">+ Add Set</button>
-    </div>`).join("");
+      ${(ex.setsList || []).map((s, si) => `<div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">reps</span>${isGym ? (ex.isBw ? `<span class="title-badge" style="margin:0;">Bodyweight</span>` : `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>`) : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
+      ${drops}
+      <div class="row" style="margin-top:6px;">
+        <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="app.addSet(${i})">+ Add Set</button>
+        ${isGym && !ex.isBw ? `<button class="btn btn-danger btn-sm" style="flex:1;" onclick="app.addDropSet(${i})">+ Drop Set 🔥</button>` : ""}
+      </div>
+    </div>`;
+  }).join("");
 }
 
 export function renderFuel(st) {
@@ -89,10 +97,8 @@ export function renderRanks(st) {
   const list = [...st.allUsers].map(u => ({ ...u, dXp: st.rankMode === "weekly" ? (u.weekKey === wk ? (u.weeklyXp || 0) : 0) : (u.xp || 0) })).sort((a, b) => b.dXp - a.dXp);
   $("rankList").innerHTML = list.map((u, i) => {
     const lv = getLevelInfo(u.xp || 0).level, tier = getRankTier(lv);
-    const did = u.lastWorkoutDate === today || (u.workoutDays && u.workoutDays[today] > 0);
-    const rst = !!(u.restDays && u.restDays[today]);
-    const stIco = did ? "🟢" : rst ? "🟡" : "⏳";
-    return `<div class="rank-row ${u.uid===st.currentUser?.uid?"me":""}" onclick="app.openPlayer('${u.uid}')"><div class="rank-num">${i===0?"👑":i===1?"🥈":i===2?"🥉":`#${i+1}`}</div>${avatarHtml(u, 36)}<div style="flex:1;min-width:0;"><div style="font-weight:900;">${esc(u.name)} ${stIco} <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(titles[u.uid]||"Warrior")} • 🔥${u.streak||0}d</div></div><div style="text-align:right;font-weight:900;color:var(--cyan);">${u.dXp} XP</div></div>`;
+    const did = u.lastWorkoutDate === today || (u.workoutDays && u.workoutDays[today] > 0), rst = !!(u.restDays && u.restDays[today]);
+    return `<div class="rank-row ${u.uid===st.currentUser?.uid?"me":""}" onclick="app.openPlayer('${u.uid}')"><div class="rank-num">${i===0?"👑":i===1?"🥈":i===2?"🥉":`#${i+1}`}</div>${avatarHtml(u, 36)}<div style="flex:1;min-width:0;"><div style="font-weight:900;">${esc(u.name)} ${did?"🟢":rst?"🟡":"⏳"} <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(titles[u.uid]||"Warrior")} • 🔥${u.streak||0}d</div></div><div style="text-align:right;font-weight:900;color:var(--cyan);">${u.dXp} XP</div></div>`;
   }).join("");
 }
 
@@ -127,19 +133,10 @@ export function renderPlayerModal(st, uid) {
 
 export function renderTitleInfoModal(st, uid) {
   const u = st.allUsers.find(x => x.uid === uid) || st.myProfile; if (!u) return;
-  const titles = computeUniqueTitles(st.allUsers), curTitle = titles[u.uid] || "Warrior";
-  const info = getTitleExplain(curTitle);
+  const titles = computeUniqueTitles(st.allUsers), curTitle = titles[u.uid] || "Warrior", info = getTitleExplain(curTitle);
   let m = $("titleInfoModal");
-  if (!m) {
-    m = document.createElement("div"); m.id = "titleInfoModal"; m.className = "modal-bg hidden";
-    m.onclick = (e) => { if (e.target === m) m.classList.add("hidden"); };
-    m.innerHTML = `<div class="modal-card" id="titleInfoBody"></div>`;
-    document.body.appendChild(m);
-  }
-  const allRows = TITLE_LIST.map(t => {
-    const active = t.names.includes(curTitle.split(" • Lv.")[0]);
-    return `<div class="pr-chip" style="flex-direction:column;gap:2px;${active?"border-color:#38bdf8;background:rgba(56,189,248,0.16);":""}"><b style="color:${active?"#7dd3fc":"#f4f7fd"}">${active?"✅ ":""}${t.names[0]}</b><span class="muted" style="font-size:11px;">${t.rule}</span></div>`;
-  }).join("");
+  if (!m) { m = document.createElement("div"); m.id = "titleInfoModal"; m.className = "modal-bg hidden"; m.onclick = (e) => { if (e.target === m) m.classList.add("hidden"); }; m.innerHTML = `<div class="modal-card" id="titleInfoBody"></div>`; document.body.appendChild(m); }
+  const allRows = TITLE_LIST.map(t => { const active = t.names.includes(curTitle.split(" • Lv.")[0]); return `<div class="pr-chip" style="flex-direction:column;gap:2px;${active?"border-color:#38bdf8;background:rgba(56,189,248,0.16);":""}"><b style="color:${active?"#7dd3fc":"#f4f7fd"}">${active?"✅ ":""}${t.names[0]}</b><span class="muted" style="font-size:11px;">${t.rule}</span></div>`; }).join("");
   $("titleInfoBody").innerHTML = `<div class="card-title"><span>🏅 Title Info</span><button class="btn btn-ghost btn-sm" onclick="app.closeTitleInfo()">✕</button></div><div class="card" style="background:var(--card2);border-color:#38bdf8;padding:12px;margin-bottom:10px;"><div style="font-size:17px;font-weight:900;color:#7dd3fc;">${esc(curTitle)}</div><div style="font-size:13px;color:#dbe2f0;margin:4px 0;">${esc(info.meaning)}</div><div class="muted"><b>Why ${esc(u.name)} got it:</b> ${esc(info.rule)}</div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${u.gymCount||0} / ${u.homeCount||0} / ${u.cardioCount||0}</div><div class="muted">Gym / Home / Cardio</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio Dist.</div></div><div class="stat-box"><div class="stat-val">${u.prsHit||0} 🏆 • ${u.streak||0}d</div><div class="muted">PRs • Streak</div></div></div><div class="muted" style="margin:6px 0 8px;">Each title is unique in your squad (higher XP gets first pick).</div><div style="font-weight:800;font-size:13px;margin-bottom:6px;">All Squad Titles:</div>${allRows}`;
   m.classList.remove("hidden");
 }
