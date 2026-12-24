@@ -77,7 +77,7 @@ export const TITLE_LIST = [
   { names: ["Iron Warlord", "Gym Gladiator", "Heavy Lifter"], meaning: "Rules the gym floor with heavy lifts.", rule: "Gym is your main workout style" },
   { names: ["Speed Demon", "Sonic Strider"], meaning: "Lightning pace and elite stamina.", rule: "Cardio is your main style + 25+ km covered" },
   { names: ["Road Phantom", "Endurance Engine", "Cardio King"], meaning: "Always on the move — high running/cycling stamina.", rule: "Cardio is your main workout style" },
-  { names: ["Calisthenics Monk", "Home Warrior", "Shadow Grinder", "Floor General"], meaning: "Builds strength anywhere using pure bodyweight.", rule: "Home is your main workout style" },
+  { names: ["Calisthenics Monk", "Home Warrior", "Shadow Grinder", "Floor General"], meaning: "Builds strength anywhere using pure bodyweight.", rule: "Home is your most logged workout type" },
   { names: ["Clean Machine", "Hydro Alchemist"], meaning: "Stays hydrated and disciplined every day.", rule: "Hit daily Water goal 5+ times" },
   { names: ["Squad Hype Boss", "Morale Commander"], meaning: "Pushes and cheers every friend in the squad.", rule: "Send 10+ Cheers to friends" },
   { names: ["Arena Fighter", "Rising Legend", "Relentless Soul"], meaning: "A balanced fighter climbing the ranks.", rule: "Backup title when top ones are already taken" }
@@ -164,9 +164,17 @@ export function getTodayFuel(st) {
   return { water: p.waterToday || 0, calories: p.caloriesToday || 0, waterBonusClaimed: !!p.waterBonusClaimed };
 }
 export function formatEx(e, isGym) {
+  const parts = [];
   if (Array.isArray(e.setsList) && e.setsList.length) {
-    return e.setsList.map((s, i) => `S${i + 1}: ${s.reps}${(e.isBw || s.isBw) ? " (BW)" : (isGym && s.weight > 0 ? `×${s.weight}kg` : " reps")}`).join(" | ");
+    parts.push(...e.setsList.map((s, i) => `S${i + 1}: ${s.reps}${(e.isBw || s.isBw) ? " (BW)" : (isGym && s.weight > 0 ? `×${s.weight}kg` : " reps")}`));
   }
+  if (Array.isArray(e.dropSets) && e.dropSets.length) {
+    e.dropSets.forEach(ds => {
+      const steps = Array.isArray(ds) ? ds : (ds?.steps || []);
+      if (steps.length) parts.push("🔥 Drop: " + steps.map(s => `${s.reps}×${s.weight}kg`).join(" → "));
+    });
+  }
+  if (parts.length) return parts.join(" | ");
   return `${e.sets} × ${e.reps}${e.isBw ? " (BW)" : (isGym && e.weight > 0 ? ` @ ${e.weight}kg` : "")}`;
 }
 export function formatTime(ts) {
