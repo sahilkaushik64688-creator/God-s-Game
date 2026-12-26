@@ -79,17 +79,36 @@ export function renderMe(st) {
   else {
     if (!st.meExFilter || !exMap[st.meExFilter]) st.meExFilter = keys[0];
     $("meExSelect").innerHTML = keys.map(k => `<option value="${esc(k)}" ${k===st.meExFilter?"selected":""}>${esc(exMap[k].label)} (${exMap[k].sessions.length}x)</option>`).join("");
-    const cur = exMap[st.meExFilter]; let bW = 0, bR = 0;
-    cur.sessions.forEach(s => (Array.isArray(s.ex.setsList) ? s.ex.setsList : [{ reps: s.ex.reps||0, weight: s.ex.weight||0 }]).forEach(x => { if ((x.weight||0)>bW) bW=x.weight||0; if ((x.reps||0)>bR) bR=x.reps||0; }));
-    const useReps = bW === 0, unit = useReps ? "r" : "kg", unitLbl = useReps ? "reps" : "kg";
+    const cur = exMap[st.meExFilter]; let bW = 0, bR = 0, bSec = 0;
+    const isSec = cur.sessions.some(s => s.ex.unit === "sec");
+    const isMin = !isSec && cur.sessions.some(s => s.ex.unit === "min");
+    const isTime = isSec || isMin;
+    cur.sessions.forEach(s => {
+      const su = s.ex.unit || "";
+      (Array.isArray(s.ex.setsList) ? s.ex.setsList : [{ reps: s.ex.reps||0, weight: s.ex.weight||0, unit: su }]).forEach(x => {
+        const xu = x.unit || su;
+        if ((x.weight||0)>bW) bW=x.weight||0;
+        if ((x.reps||0)>bR) bR=x.reps||0;
+        const sv = xu==="min" ? (x.reps||0)*60 : (xu==="sec" ? (x.reps||0) : 0);
+        if (sv>bSec) bSec=sv;
+      });
+    });
+    const useReps = !isTime && bW === 0, unit = isSec ? "s" : isMin ? "m" : useReps ? "r" : "kg", unitLbl = isSec ? "sec" : isMin ? "min" : useReps ? "reps" : "kg";
     const nowS = Date.now()/1000, rng = st.graphRange==="30d" ? 30*86400 : st.graphRange==="1y" ? 365*86400 : Infinity;
     const pts = [...cur.sessions].sort((a,b)=>a.ts-b.ts).filter(s=>(nowS-s.ts)<=rng).map(s => {
-      let mV = 0; (Array.isArray(s.ex.setsList)?s.ex.setsList:[{weight:s.ex.weight||0,reps:s.ex.reps||0}]).forEach(x=>{ const v = useReps ? (x.reps||0) : (x.weight||0); if (v>mV) mV=v; });
-      const dt = s.ts ? new Date(s.ts*1000) : new Date(); return { val: mV, lbl: `${dt.getDate()}/${dt.getMonth()+1}` };
+      let mV = 0; const su = s.ex.unit || "";
+      (Array.isArray(s.ex.setsList)?s.ex.setsList:[{weight:s.ex.weight||0,reps:s.ex.reps||0,unit:su}]).forEach(x=>{
+        const xu = x.unit || su;
+        const v = isSec ? (xu==="min"?(x.reps||0)*60:(x.reps||0)) : (isMin||useReps ? (x.reps||0) : (x.weight||0));
+        if (v>mV) mV=v;
+      });
+      const dt = s.ts ? new Date(s.ts*1000) : new Date(); return { val: Number(mV.toFixed(1)), lbl: `${dt.getDate()}/${dt.getMonth()+1}` };
     });
-    const diff = pts.length >= 2 ? pts[pts.length-1].val - pts[0].val : null;
+    const diff = pts.length >= 2 ? Number((pts[pts.length-1].val - pts[0].val).toFixed(1)) : null;
     const tr = diff === null ? "" : diff > 0 ? `<span class="trend-pill trend-up">📈 Improving (+${diff} ${unitLbl})</span>` : diff < 0 ? `<span class="trend-pill trend-down">📉 Declining (${diff} ${unitLbl})</span>` : `<span class="trend-pill trend-flat">⚖️ Steady (${pts[0].val} ${unitLbl})</span>`;
-    $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best: <b style="color:var(--gold)">${useReps ? "Bodyweight" : bW + " kg"}</b></span><span>Max Reps: <b style="color:var(--cyan)">${bR}</b></span></div><div class="seg" style="margin:8px 0 4px;"><button class="${st.graphRange==='30d'?'active':''}" onclick="app.setGraphRange('30d')">30 Days</button><button class="${st.graphRange==='1y'?'active':''}" onclick="app.setGraphRange('1y')">1 Year</button><button class="${st.graphRange==='all'?'active':''}" onclick="app.setGraphRange('all')">All Time</button></div><div>${tr}</div><div class="chart-box">${renderGraph(pts, unit)}</div>${cur.sessions.slice(0,8).map(s=>`<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex,s.isGym)}</div>`).join("")}`;
+    const bestLbl = isSec ? `${bSec} sec` : isMin ? `${bR} min` : useReps ? "Bodyweight" : `${bW} kg`;
+    const rightLbl = isTime ? `Timed Hold` : `Max Reps: <b style="color:var(--cyan)">${bR}</b>`;
+    $("meExProgress").innerHTML = `<div class="pr-chip"><span>🏆 Best: <b style="color:var(--gold)">${bestLbl}</b></span><span>${rightLbl}</span></div><div class="seg" style="margin:8px 0 4px;"><button class="${st.graphRange==='30d'?'active':''}" onclick="app.setGraphRange('30d')">30 Days</button><button class="${st.graphRange==='1y'?'active':''}" onclick="app.setGraphRange('1y')">1 Year</button><button class="${st.graphRange==='all'?'active':''}" onclick="app.setGraphRange('all')">All Time</button></div><div>${tr}</div><div class="chart-box">${renderGraph(pts, unit)}</div>${cur.sessions.slice(0,8).map(s=>`<div class="ex-line"><span class="muted">${s.date}:</span> ${formatEx(s.ex,s.isGym)}</div>`).join("")}`;
   }
 
   const sel = typeof st.meDay === "number" ? st.meDay : -1;
