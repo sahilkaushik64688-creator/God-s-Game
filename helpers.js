@@ -164,9 +164,14 @@ export function getTodayFuel(st) {
   return { water: p.waterToday || 0, calories: p.caloriesToday || 0, waterBonusClaimed: !!p.waterBonusClaimed };
 }
 export function formatEx(e, isGym) {
-  const parts = [];
+  const parts = [], u = e.unit || (e.isBw ? "bw" : "");
   if (Array.isArray(e.setsList) && e.setsList.length) {
-    parts.push(...e.setsList.map((s, i) => `S${i + 1}: ${s.reps}${(e.isBw || s.isBw) ? " (BW)" : (isGym && s.weight > 0 ? `×${s.weight}kg` : " reps")}`));
+    parts.push(...e.setsList.map((s, i) => {
+      const su = s.unit || u;
+      if (su === "sec") return `S${i + 1}: ${s.reps} sec`;
+      if (su === "min") return `S${i + 1}: ${s.reps} min`;
+      return `S${i + 1}: ${s.reps}${(su === "bw" || e.isBw || s.isBw) ? " (BW)" : (isGym && s.weight > 0 ? `×${s.weight}kg` : " reps")}`;
+    }));
   }
   if (Array.isArray(e.dropSets) && e.dropSets.length) {
     e.dropSets.forEach(ds => {
@@ -175,6 +180,8 @@ export function formatEx(e, isGym) {
     });
   }
   if (parts.length) return parts.join(" | ");
+  if (u === "sec") return `${e.sets} × ${e.reps} sec`;
+  if (u === "min") return `${e.sets} × ${e.reps} min`;
   return `${e.sets} × ${e.reps}${e.isBw ? " (BW)" : (isGym && e.weight > 0 ? ` @ ${e.weight}kg` : "")}`;
 }
 export function formatTime(ts) {
