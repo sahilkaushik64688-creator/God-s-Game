@@ -1,16 +1,23 @@
 import {
   INVITE_CODE,auth,db,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,
   doc,setDoc,getDoc,updateDoc,addDoc,deleteDoc,collection,query,where,orderBy,limit,onSnapshot,arrayUnion,arrayRemove,serverTimestamp,
-  $,getTodayKey,getYesterdayKey,getWeekKey,getLevelInfo,getRankTier,compressImage,showCelebration,showToast,getTodayFuel
+  $,getTodayKey,getWeekKey,getLevelInfo,getRankTier,compressImage,showCelebration,showToast,getTodayFuel
 } from "./helpers.js";
-import { FULL_DAYS } from "./me.js";
+import { FULL_DAYS,computeTrueStreak } from "./me.js";
 import { renderHUD,renderFeed,renderTrainBuilder,renderFuel,renderRanks,renderRtFormRows,renderRoutines,renderMe,renderPlayerModal,renderTitleInfoModal,renderStoryModal } from "./views.js";
 import { attachExtras } from "./extras.js";
 
-const st={authMode:"login",trainMode:"gym",rankMode:"weekly",planScope:"global",meFilter:"all",meExFilter:"",graphRange:"30d",meDay:-1,planName:"",editRoutineId:"",calOffset:0,viewPlayerUid:"",playerCalOffset:0,currentUser:null,myProfile:null,allUsers:[],feedPosts:[],myWorkouts:[],routines:[],exerciseRows:[{name:"",unit:"kg",isBw:false,setsList:[{reps:12,weight:20}],dropSets:[]}],rtExRows:[],openComments:new Set(),unsubs:[]};
+const st={authMode:"login",trainMode:"gym",rankMode:"weekly",planScope:"global",meFilter:"all",meExFilter:"",graphRange:"30d",meGraphMode:"overall",meDay:-1,planName:"",editRoutineId:"",calOffset:0,viewPlayerUid:"",playerCalOffset:0,currentUser:null,myProfile:null,allUsers:[],feedPosts:[],myWorkouts:[],routines:[],exerciseRows:[{name:"",unit:"kg",isBw:false,setsList:[{reps:12,weight:20}],dropSets:[]}],rtExRows:[],openComments:new Set(),unsubs:[]};
 const isBwN=(n)=>/back extension|pull-?up|push-?up|crunch|leg raise|bench dip/i.test(n||"");
 const isTimeN=(n)=>/plank|wall sit|dead hang|hollow|hold/i.test(n||"");
 const guessU=(n,g)=>isTimeN(n)?"sec":isBwN(n)?(g?"bw":"reps"):(g?"kg":"reps");
+const getCounts=(p,ws)=>{const c={...(p?.workoutDays||{})};(ws||[]).filter(w=>w.type!=="story"&&w.type!=="photo").forEach(w=>{if(w.createdAt?.toDate){const k=getTodayKey(w.createdAt.toDate());c[k]=Math.max(c[k]||0,1);}});if(p?.lastWorkoutDate&&!c[p.lastWorkoutDate])c[p.lastWorkoutDate]=1;return c;};
+
+function syncStreak(){
+  const p=st.myProfile;if(!p||!st.myWorkouts.length||!st.currentUser)return;
+  const ts=computeTrueStreak(getCounts(p,st.myWorkouts),p.restDays||{},getTodayKey());
+  if(ts!==(p.streak||0)||ts>(p.bestStreak||0))updateDoc(doc(db,"users",st.currentUser.uid),{streak:ts,bestStreak:Math.max(p.bestStreak||0,ts)});
+}
 
 onAuthStateChanged(auth,async(user)=>{
   st.unsubs.forEach(u=>u());st.unsubs=[];$("splashScreen")?.classList.add("hidden");
@@ -21,14 +28,14 @@ onAuthStateChanged(auth,async(user)=>{
   $("authScreen").classList.add("hidden");$("mainApp").classList.remove("hidden");
   st.unsubs.push(onSnapshot(collection(db,"users"),(s)=>{st.allUsers=s.docs.map(d=>({uid:d.id,...d.data()}));st.myProfile=st.allUsers.find(u=>u.uid===st.currentUser.uid)||null;renderHUD(st);renderFuel(st);renderRanks(st);renderFeed(st);renderMe(st);}));
   st.unsubs.push(onSnapshot(query(collection(db,"workouts"),orderBy("createdAt","desc"),limit(60)),(s)=>{st.feedPosts=s.docs.map(d=>({id:d.id,...d.data()}));renderFeed(st);}));
-  st.unsubs.push(onSnapshot(query(collection(db,"workouts"),where("uid","==",user.uid),limit(500)),(s)=>{st.myWorkouts=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));renderMe(st);}));
+  st.unsubs.push(onSnapshot(query(collection(db,"workouts"),where("uid","==",user.uid),limit(500)),(s)=>{st.myWorkouts=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));syncStreak();renderMe(st);}));
   st.unsubs.push(onSnapshot(query(collection(db,"routines"),orderBy("createdAt","desc"),limit(100)),(s)=>{st.routines=s.docs.map(d=>({id:d.id,...d.data()}));renderRoutines(st);}));
 });
 
 async function applyWorkoutRewards(baseXp,extra={},newPrs=[]){
-  const today=getTodayKey(),yest=getYesterdayKey(),wk=getWeekKey(),p=st.myProfile;
-  let streak=p.streak||0;
-  if(p.lastWorkoutDate!==today)streak=p.lastWorkoutDate===yest?streak+1:1;
+  const today=getTodayKey(),wk=getWeekKey(),p=st.myProfile;
+  const counts=getCounts(p,st.myWorkouts);counts[today]=(counts[today]||0)+1;
+  const streak=computeTrueStreak(counts,p.restDays||{},today);
   const earned=Math.round(baseXp*(1+Math.min(streak*0.05,0.5)));
   const oldLv=getLevelInfo(p.xp||0).level,newXp=(p.xp||0)+earned,newLv=getLevelInfo(newXp).level,tier=getRankTier(newLv);
   const workoutDays={...(p.workoutDays||{})};workoutDays[today]=(workoutDays[today]||0)+1;
@@ -130,7 +137,7 @@ window.app={
   async deleteStory(id){await deleteDoc(doc(db,"workouts",id));$("storyModal").classList.add("hidden");showToast("🗑️ Story deleted");},
   moveCalMonth(d){st.calOffset=(st.calOffset||0)+d;renderMe(st);},
   movePlayerCal(d){st.playerCalOffset=(st.playerCalOffset||0)+d;renderPlayerModal(st,st.viewPlayerUid);},
-  async toggleRestDay(k){const worked=st.myWorkouts.some(w=>w.type!=="story"&&w.type!=="photo"&&w.createdAt?.toDate&&getTodayKey(w.createdAt.toDate())===k)||st.myProfile?.lastWorkoutDate===k;if(worked)return showToast("🟢 You worked out on "+k+"!");if(k<getTodayKey())return showToast("🔒 Past days are locked!");const rest={...(st.myProfile?.restDays||{})},added=!rest[k];if(added)rest[k]=true;else delete rest[k];await updateDoc(doc(db,"users",st.currentUser.uid),{restDays:rest});showToast(added?`🟡 ${k} Rest Day`:`Removed Rest Day`);},
+  async toggleRestDay(k){const worked=st.myWorkouts.some(w=>w.type!=="story"&&w.type!=="photo"&&w.createdAt?.toDate&&getTodayKey(w.createdAt.toDate())===k)||st.myProfile?.lastWorkoutDate===k;if(worked)return showToast("🟢 You worked out on "+k+"!");if(k<getTodayKey())return showToast("🔒 Past days are locked!");const rest={...(st.myProfile?.restDays||{})},added=!rest[k];if(added)rest[k]=true;else delete rest[k];const ts=computeTrueStreak(getCounts(st.myProfile,st.myWorkouts),rest,getTodayKey());await updateDoc(doc(db,"users",st.currentUser.uid),{restDays:rest,streak:ts});showToast(added?`🟡 ${k} Rest Day (Streak protected!)`:`Removed Rest Day`);},
   async addWater(ml){const today=getTodayKey(),wk=getWeekKey(),fuel=getTodayFuel(st),next=Math.max(0,fuel.water+ml),goal=st.myProfile.waterGoal||3000,up={fuelDate:today,waterToday:next,caloriesToday:fuel.calories,waterBonusClaimed:fuel.waterBonusClaimed};if(next>=goal&&!fuel.waterBonusClaimed){up.waterBonusClaimed=true;up.waterGoalsHit=(st.myProfile.waterGoalsHit||0)+1;up.xp=(st.myProfile.xp||0)+25;up.weeklyXp=(st.myProfile.weekKey===wk?(st.myProfile.weeklyXp||0):0)+25;up.weekKey=wk;showToast("💧 Hydration Goal Hit! +25 XP!");}await updateDoc(doc(db,"users",st.currentUser.uid),up);},
   async addCalories(){const v=Number($("calInput").value)||0;if(v>0){$("calInput").value="";await app.quickCal(v);}},
   async quickCal(v){const fuel=getTodayFuel(st);await updateDoc(doc(db,"users",st.currentUser.uid),{fuelDate:getTodayKey(),waterToday:fuel.water,caloriesToday:fuel.calories+v,waterBonusClaimed:fuel.waterBonusClaimed});showToast(`🔥 +${v} kcal`);},
@@ -155,6 +162,7 @@ window.app={
   setMeDay(d){st.meDay=d;renderMe(st);},
   setMeExercise(k){st.meExFilter=k;renderMe(st);},
   setGraphRange(r){st.graphRange=r;renderMe(st);},
+  setMeGraphMode(m){st.meGraphMode=m;renderMe(st);},
   openPlayer(uid){st.viewPlayerUid=uid;st.playerCalOffset=0;renderPlayerModal(st,uid);},
   closePlayer(){$("playerModal").classList.add("hidden");},
   openTitleInfo(uid){renderTitleInfoModal(st,uid);},
