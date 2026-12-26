@@ -58,7 +58,12 @@ export function renderTrainBuilder(st) {
   $("strengthTitle").textContent = st.planName ? `${isGym ? "🏋️" : "🏠"} ${st.planName}` : (isGym ? "🏋️ Log Gym Workout" : "🏠 Log Home Workout");
   $("quickChips").innerHTML = presets.map(n => `<span class="chip" onclick="app.quickAddEx('${esc(n)}')">+ ${esc(n)}</span>`).join("");
   $("exerciseRows").innerHTML = st.exerciseRows.map((ex, i) => {
-    const drops = (isGym && !ex.isBw && Array.isArray(ex.dropSets)) ? ex.dropSets.map((ds, di) => `
+    const u = ex.unit || (ex.isBw ? "bw" : (isGym ? "kg" : "reps"));
+    const isTime = u === "sec" || u === "min";
+    const opts = isGym
+      ? `<option value="kg" ${u==="kg"?"selected":""}>kg</option><option value="bw" ${u==="bw"?"selected":""}>BW</option><option value="sec" ${u==="sec"?"selected":""}>sec</option><option value="min" ${u==="min"?"selected":""}>min</option>`
+      : `<option value="reps" ${u==="reps"||u==="bw"||u==="kg"?"selected":""}>reps</option><option value="sec" ${u==="sec"?"selected":""}>sec</option><option value="min" ${u==="min"?"selected":""}>min</option>`;
+    const drops = (isGym && u === "kg" && Array.isArray(ex.dropSets)) ? ex.dropSets.map((ds, di) => `
       <div style="background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.35);border-radius:10px;padding:8px;margin-top:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;color:#fda4af;">🔥 Drop Set (No Rest • Failure)</span><button class="btn btn-danger btn-sm" style="padding:3px 7px;font-size:10px;" onclick="app.removeDropSet(${i},${di})">✕</button></div>
         ${(ds.steps || []).map((s, si) => `<div class="set-row"><span class="set-lbl" style="color:#fb7185;">D${si+1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateDropStep(${i},${di},${si},'reps',this.value)" /><span class="set-unit">reps</span><input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateDropStep(${i},${di},${si},'weight',this.value)" /><span class="set-unit">kg</span>${ds.steps.length>1?`<button class="btn btn-danger btn-sm" onclick="app.removeDropStep(${i},${di},${si})">✕</button>`:""}</div>`).join("")}
@@ -67,14 +72,14 @@ export function renderTrainBuilder(st) {
     return `<div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;">
       <div class="row" style="margin-bottom:8px;gap:6px;">
         <input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateExName(${i},this.value)" style="margin:0;" />
-        ${isGym ? `<select onchange="app.setExBw(${i},this.value==='bw')" style="width:auto;flex:0 0 auto;margin:0;padding:8px;font-size:12px;"><option value="kg" ${!ex.isBw?"selected":""}>kg</option><option value="bw" ${ex.isBw?"selected":""}>BW</option></select>` : ""}
+        <select onchange="app.setExUnit(${i},this.value)" style="width:auto;flex:0 0 auto;margin:0;padding:8px;font-size:12px;">${opts}</select>
         <button class="btn btn-danger btn-sm" onclick="app.removeExerciseRow(${i})">✕</button>
       </div>
-      ${(ex.setsList || []).map((s, si) => `<div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" placeholder="Reps" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">reps</span>${isGym ? (ex.isBw ? `<span class="title-badge" style="margin:0;">Bodyweight</span>` : `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>`) : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
+      ${(ex.setsList || []).map((s, si) => `<div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" ${u==="min"?'step="0.5"':""} placeholder="${isTime?u:"Reps"}" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">${isTime?u:"reps"}</span>${isGym && !isTime ? (u==="bw" ? `<span class="title-badge" style="margin:0;">BW</span>` : `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>`) : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
       ${drops}
       <div class="row" style="margin-top:6px;">
         <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="app.addSet(${i})">+ Add Set</button>
-        ${isGym && !ex.isBw ? `<button class="btn btn-danger btn-sm" style="flex:1;" onclick="app.addDropSet(${i})">+ Drop Set 🔥</button>` : ""}
+        ${isGym && u === "kg" ? `<button class="btn btn-danger btn-sm" style="flex:1;" onclick="app.addDropSet(${i})">+ Drop Set 🔥</button>` : ""}
       </div>
     </div>`;
   }).join("");
