@@ -45,7 +45,7 @@ export function renderFeed(st) {
     const tagCls = p.type === "gym" ? "tag-gym" : p.type === "home" ? "tag-home" : "tag-cardio";
     const di = getDayIdx(p), dLbl = p.dayName || (di >= 0 ? DAYS[di] : "");
     const pT = p.planName ? `<div style="font-weight:800;font-size:13px;color:#38bdf8;margin-bottom:4px;">📋 ${esc(p.planName)}</div>` : "";
-    const det = p.type === "cardio" ? `<div class="ex-line">🏃 <b>${esc(p.activity)}</b> ${p.distance>0?p.distance+" km ":""}${p.duration>0?`(${p.duration} mins)`:""}</div>` : (p.exercises || []).map(e => `<div class="ex-line">• <b>${esc(e.name)}</b>: ${formatEx(e, p.type === "gym")}</div>`).join("");
+    const det = p.type === "cardio" ? `<div class="ex-line">🏃 <b>${esc(p.activity)}</b> ${p.distance>0?p.distance+" km ":""}${p.duration>0?`(${p.duration} mins)`:""}</div>` : (p.exercises || []).map((e, ei) => `<div class="ex-line"><b>${ei + 1}. ${esc(e.name)}</b>: ${formatEx(e, p.type === "gym")}</div>`).join("");
     const pr = (p.prs && p.prs.length) ? `<div class="pr-badge">🏆 NEW PR: ${p.prs.map(esc).join(", ")}</div>` : "";
     const note = p.note ? `<div style="font-size:13px;margin-top:6px;color:#e2e8f5;">"${esc(p.note)}"</div>` : "";
     const delBtn = p.uid === st.currentUser?.uid ? `<button class="cheer-btn" style="margin-left:auto;color:var(--fire);" onclick="app.deleteWorkout('${p.id}')">🗑️</button>` : "";
@@ -58,11 +58,11 @@ export function renderTrainBuilder(st) {
   $("strengthTitle").textContent = st.planName ? `${isGym ? "🏋️" : "🏠"} ${st.planName}` : (isGym ? "🏋️ Log Gym Workout" : "🏠 Log Home Workout");
   $("quickChips").innerHTML = presets.map(n => `<span class="chip" onclick="app.quickAddEx('${esc(n)}')">+ ${esc(n)}</span>`).join("");
   $("exerciseRows").innerHTML = st.exerciseRows.map((ex, i) => {
-    const u = ex.unit || (ex.isBw ? "bw" : (isGym ? "kg" : "reps"));
-    const isTime = u === "sec" || u === "min";
+    const u = ex.unit || (ex.isBw ? "bw" : (isGym ? "kg" : "reps")), isTime = u === "sec" || u === "min";
     const opts = isGym
       ? `<option value="kg" ${u==="kg"?"selected":""}>kg</option><option value="bw" ${u==="bw"?"selected":""}>BW</option><option value="sec" ${u==="sec"?"selected":""}>sec</option><option value="min" ${u==="min"?"selected":""}>min</option>`
       : `<option value="reps" ${u==="reps"||u==="bw"||u==="kg"?"selected":""}>reps</option><option value="sec" ${u==="sec"?"selected":""}>sec</option><option value="min" ${u==="min"?"selected":""}>min</option>`;
+    const tgt = ex.target ? `<div style="margin:-2px 0 8px;"><span class="title-badge" style="color:#fde047;border-color:rgba(250,204,21,0.45);background:rgba(250,204,21,0.12);">🎯 Target: ${esc(ex.target)} ${isTime ? u : "reps"}</span></div>` : "";
     const drops = (isGym && u === "kg" && Array.isArray(ex.dropSets)) ? ex.dropSets.map((ds, di) => `
       <div style="background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.35);border-radius:10px;padding:8px;margin-top:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:11px;font-weight:800;color:#fda4af;">🔥 Drop Set (No Rest • Failure)</span><button class="btn btn-danger btn-sm" style="padding:3px 7px;font-size:10px;" onclick="app.removeDropSet(${i},${di})">✕</button></div>
@@ -71,10 +71,12 @@ export function renderTrainBuilder(st) {
       </div>`).join("") : "";
     return `<div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;">
       <div class="row" style="margin-bottom:8px;gap:6px;">
+        <span class="set-lbl" style="width:20px;">${i + 1}.</span>
         <input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateExName(${i},this.value)" style="margin:0;" />
         <select onchange="app.setExUnit(${i},this.value)" style="width:auto;flex:0 0 auto;margin:0;padding:8px;font-size:12px;">${opts}</select>
         <button class="btn btn-danger btn-sm" onclick="app.removeExerciseRow(${i})">✕</button>
       </div>
+      ${tgt}
       ${(ex.setsList || []).map((s, si) => `<div class="set-row"><span class="set-lbl">S${si + 1}</span><input type="number" ${u==="min"?'step="0.5"':""} placeholder="${isTime?u:"Reps"}" value="${s.reps}" oninput="app.updateSet(${i},${si},'reps',this.value)" /><span class="set-unit">${isTime?u:"reps"}</span>${isGym && !isTime ? (u==="bw" ? `<span class="title-badge" style="margin:0;">BW</span>` : `<input type="number" step="0.5" placeholder="kg" value="${s.weight}" oninput="app.updateSet(${i},${si},'weight',this.value)" /><span class="set-unit">kg</span>`) : ""}${ex.setsList.length > 1 ? `<button class="btn btn-danger btn-sm" onclick="app.removeSet(${i},${si})">✕</button>` : ""}</div>`).join("")}
       ${drops}
       <div class="row" style="margin-top:6px;">
@@ -108,7 +110,7 @@ export function renderRanks(st) {
 }
 
 export function renderRtFormRows(st) {
-  $("rtExList").innerHTML = st.rtExRows.map((ex, i) => `<div class="row" style="margin-bottom:6px;"><input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateRtEx(${i},'name',this.value)" style="margin:0;flex:2;" /><input type="number" placeholder="Sets" value="${ex.sets}" oninput="app.updateRtEx(${i},'sets',this.value)" style="margin:0;" /><input type="number" placeholder="Reps" value="${ex.reps}" oninput="app.updateRtEx(${i},'reps',this.value)" style="margin:0;" /><button class="btn btn-danger btn-sm" onclick="app.removeRtEx(${i})">✕</button></div>`).join("");
+  $("rtExList").innerHTML = st.rtExRows.map((ex, i) => `<div class="row" style="margin-bottom:6px;gap:5px;"><span class="set-lbl" style="width:18px;">${i + 1}.</span><input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateRtEx(${i},'name',this.value)" style="margin:0;flex:2;" /><input type="number" placeholder="Sets" value="${ex.sets}" oninput="app.updateRtEx(${i},'sets',this.value)" style="margin:0;flex:0.8;" /><input type="text" placeholder="6-8" value="${esc(ex.reps)}" oninput="app.updateRtEx(${i},'reps',this.value)" style="margin:0;flex:1;" /><button class="btn btn-danger btn-sm" onclick="app.removeRtEx(${i})">✕</button></div>`).join("");
 }
 
 export function renderRoutines(st) {
@@ -118,7 +120,7 @@ export function renderRoutines(st) {
   $("routineList").innerHTML = list.map(r => {
     const isToday = r.dayName && r.dayName === todayName, mine = r.uid === st.currentUser?.uid;
     const dBadge = r.dayName ? `<span class="title-badge" style="margin-right:6px;${isToday?"background:rgba(34,197,94,0.2);color:#4ade80;border-color:#22c55e;":""}">📅 ${esc(r.dayName)}${isToday?" • TODAY":""}</span>` : "";
-    return `<div class="card" style="${isToday?"border-color:#22c55e;":""}"><div class="card-title"><span>${esc(r.name)}</span><span class="tag ${r.type==="gym"?"tag-gym":"tag-home"}">${esc(r.type)}</span></div><div class="muted" style="margin-bottom:8px;">${dBadge}${r.scope==="personal"?"🔒 Private":`🌍 By ${esc(r.creatorName||"Squad")}`}</div>${(r.exercises||[]).map(e=>`<div class="ex-line">• <b>${esc(e.name)}</b>: ${e.sets} × ${e.reps}</div>`).join("")}<div class="row" style="margin-top:10px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="app.startRoutine('${r.id}')">⚡ Start</button>${r.scope!=="personal"?`<button class="btn btn-ghost btn-sm" onclick="app.copyPlanPersonal('${r.id}')">📥 Copy</button>`:`<button class="btn btn-ghost btn-sm" onclick="app.sharePlanGlobal('${r.id}')">🌍 Global</button>`}${mine?`<button class="btn btn-ghost btn-sm" onclick="app.editRoutine('${r.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="app.deleteRoutine('${r.id}')">🗑️</button>`:""}</div></div>`;
+    return `<div class="card" style="${isToday?"border-color:#22c55e;":""}"><div class="card-title"><span>${esc(r.name)}</span><span class="tag ${r.type==="gym"?"tag-gym":"tag-home"}">${esc(r.type)}</span></div><div class="muted" style="margin-bottom:8px;">${dBadge}${r.scope==="personal"?"🔒 Private":`🌍 By ${esc(r.creatorName||"Squad")}`}</div>${(r.exercises||[]).map((e, ei)=>`<div class="ex-line"><b style="color:#38bdf8;">${ei + 1}.</b> <b>${esc(e.name)}</b>: ${e.sets} × ${esc(e.reps)}</div>`).join("")}<div class="row" style="margin-top:10px;flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="app.startRoutine('${r.id}')">⚡ Start</button>${r.scope!=="personal"?`<button class="btn btn-ghost btn-sm" onclick="app.copyPlanPersonal('${r.id}')">📥 Copy</button>`:`<button class="btn btn-ghost btn-sm" onclick="app.sharePlanGlobal('${r.id}')">🌍 Global</button>`}${mine?`<button class="btn btn-ghost btn-sm" onclick="app.editRoutine('${r.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="app.deleteRoutine('${r.id}')">🗑️</button>`:""}</div></div>`;
   }).join("");
 }
 
