@@ -3,14 +3,25 @@ import {
   getRankTier, getBadges, avatarHtml, computeUniqueTitles, TITLE_LIST, getTitleExplain,
   getTodayFuel, formatEx, formatTime
 } from "./helpers.js";
-import { DAYS, FULL_DAYS, getDayIdx, buildMonthCal, renderMe } from "./me.js";
+import { DAYS, FULL_DAYS, getDayIdx, buildMonthCal, computeTrueStreak, renderMe } from "./me.js";
 
 export { renderMe };
+
+const posOpts = (len, cur) => Array.from({ length: len }, (_, k) => `<option value="${k}" ${k===cur?"selected":""}>${k+1}</option>`).join("");
+
+function trueStreakOf(st, u) {
+  const c = { ...(u?.workoutDays || {}) };
+  (st.feedPosts || []).filter(p => p.uid === u?.uid && p.type !== "story" && p.type !== "photo").forEach(p => {
+    if (p.createdAt?.toDate) { const k = getTodayKey(p.createdAt.toDate()); c[k] = Math.max(c[k] || 0, 1); }
+  });
+  if (u?.lastWorkoutDate && !c[u.lastWorkoutDate]) c[u.lastWorkoutDate] = 1;
+  return computeTrueStreak(c, u?.restDays || {}, getTodayKey());
+}
 
 export function renderHUD(st) {
   const p = st.myProfile; if (!p) return;
   const titles = computeUniqueTitles(st.allUsers), { level, cur, need, pct } = getLevelInfo(p.xp || 0);
-  const tier = getRankTier(level), streak = p.streak || 0;
+  const tier = getRankTier(level), streak = trueStreakOf(st, p);
   $("hudAvatar").innerHTML = avatarHtml(p, 40);
   $("hudName").textContent = p.name;
   $("hudName").className = "player-name";
@@ -54,7 +65,7 @@ export function renderFeed(st) {
 }
 
 export function renderTrainBuilder(st) {
-  const isGym = st.trainMode === "gym", presets = isGym ? GYM_PRESETS : HOME_PRESETS;
+  const isGym = st.trainMode === "gym", presets = isGym ? GYM_PRESETS : HOME_PRESETS, len = st.exerciseRows.length;
   $("strengthTitle").textContent = st.planName ? `${isGym ? "🏋️" : "🏠"} ${st.planName}` : (isGym ? "🏋️ Log Gym Workout" : "🏠 Log Home Workout");
   $("quickChips").innerHTML = presets.map(n => `<span class="chip" onclick="app.quickAddEx('${esc(n)}')">+ ${esc(n)}</span>`).join("");
   $("exerciseRows").innerHTML = st.exerciseRows.map((ex, i) => {
@@ -70,10 +81,10 @@ export function renderTrainBuilder(st) {
         <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:4px;font-size:11px;" onclick="app.addDropStep(${i},${di})">+ Add Drop</button>
       </div>`).join("") : "";
     return `<div class="card" style="background:var(--card2);padding:10px;margin-bottom:8px;">
-      <div class="row" style="margin-bottom:8px;gap:6px;">
-        <span class="set-lbl" style="width:20px;">${i + 1}.</span>
+      <div class="row" style="margin-bottom:8px;gap:5px;">
+        <select onchange="app.moveExRow(${i},this.value)" style="width:auto;flex:0 0 auto;margin:0;padding:7px 4px;font-size:12px;color:#38bdf8;font-weight:800;">${posOpts(len, i)}</select>
         <input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateExName(${i},this.value)" style="margin:0;" />
-        <select onchange="app.setExUnit(${i},this.value)" style="width:auto;flex:0 0 auto;margin:0;padding:8px;font-size:12px;">${opts}</select>
+        <select onchange="app.setExUnit(${i},this.value)" style="width:auto;flex:0 0 auto;margin:0;padding:8px 6px;font-size:12px;">${opts}</select>
         <button class="btn btn-danger btn-sm" onclick="app.removeExerciseRow(${i})">✕</button>
       </div>
       ${tgt}
@@ -103,14 +114,15 @@ export function renderRanks(st) {
   $("rankHeading").textContent = st.rankMode === "weekly" ? "Weekly Leaderboard" : "All-Time Power";
   const list = [...st.allUsers].map(u => ({ ...u, dXp: st.rankMode === "weekly" ? (u.weekKey === wk ? (u.weeklyXp || 0) : 0) : (u.xp || 0) })).sort((a, b) => b.dXp - a.dXp);
   $("rankList").innerHTML = list.map((u, i) => {
-    const lv = getLevelInfo(u.xp || 0).level, tier = getRankTier(lv);
+    const lv = getLevelInfo(u.xp || 0).level, tier = getRankTier(lv), srk = trueStreakOf(st, u);
     const did = u.lastWorkoutDate === today || (u.workoutDays && u.workoutDays[today] > 0), rst = !!(u.restDays && u.restDays[today]);
-    return `<div class="rank-row ${u.uid===st.currentUser?.uid?"me":""}" onclick="app.openPlayer('${u.uid}')"><div class="rank-num">${i===0?"👑":i===1?"🥈":i===2?"🥉":`#${i+1}`}</div>${avatarHtml(u, 36)}<div style="flex:1;min-width:0;"><div style="font-weight:900;">${esc(u.name)} ${did?"🟢":rst?"🟡":"⏳"} <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(titles[u.uid]||"Warrior")} • 🔥${u.streak||0}d</div></div><div style="text-align:right;font-weight:900;color:var(--cyan);">${u.dXp} XP</div></div>`;
+    return `<div class="rank-row ${u.uid===st.currentUser?.uid?"me":""}" onclick="app.openPlayer('${u.uid}')"><div class="rank-num">${i===0?"👑":i===1?"🥈":i===2?"🥉":`#${i+1}`}</div>${avatarHtml(u, 36)}<div style="flex:1;min-width:0;"><div style="font-weight:900;">${esc(u.name)} ${did?"🟢":rst?"🟡":"⏳"} <span class="muted">${tier.icon} Lv.${lv}</span></div><div style="font-size:11px;color:var(--gold);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(titles[u.uid]||"Warrior")} • 🔥${srk}d</div></div><div style="text-align:right;font-weight:900;color:var(--cyan);">${u.dXp} XP</div></div>`;
   }).join("");
 }
 
 export function renderRtFormRows(st) {
-  $("rtExList").innerHTML = st.rtExRows.map((ex, i) => `<div class="row" style="margin-bottom:6px;gap:5px;"><span class="set-lbl" style="width:18px;">${i + 1}.</span><input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateRtEx(${i},'name',this.value)" style="margin:0;flex:2;" /><input type="number" placeholder="Sets" value="${ex.sets}" oninput="app.updateRtEx(${i},'sets',this.value)" style="margin:0;flex:0.8;" /><input type="text" placeholder="6-8" value="${esc(ex.reps)}" oninput="app.updateRtEx(${i},'reps',this.value)" style="margin:0;flex:1;" /><button class="btn btn-danger btn-sm" onclick="app.removeRtEx(${i})">✕</button></div>`).join("");
+  const len = st.rtExRows.length;
+  $("rtExList").innerHTML = st.rtExRows.map((ex, i) => `<div class="row" style="margin-bottom:6px;gap:4px;"><select onchange="app.moveRtEx(${i},this.value)" style="width:auto;flex:0 0 auto;margin:0;padding:7px 3px;font-size:12px;color:#38bdf8;font-weight:800;">${posOpts(len, i)}</select><input type="text" placeholder="Exercise" value="${esc(ex.name)}" oninput="app.updateRtEx(${i},'name',this.value)" style="margin:0;flex:2;" /><input type="number" placeholder="Sets" value="${ex.sets}" oninput="app.updateRtEx(${i},'sets',this.value)" style="margin:0;flex:0.75;" /><input type="text" placeholder="6-8" value="${esc(ex.reps)}" oninput="app.updateRtEx(${i},'reps',this.value)" style="margin:0;flex:0.9;" /><button class="btn btn-danger btn-sm" style="padding:7px 9px;" onclick="app.removeRtEx(${i})">✕</button></div>`).join("");
 }
 
 export function renderRoutines(st) {
@@ -131,20 +143,22 @@ export function renderPlayerModal(st, uid) {
   st.feedPosts.filter(p => p.uid === uid && p.type !== "story" && p.type !== "photo").forEach(p => { if (p.createdAt?.toDate) { const k = getTodayKey(p.createdAt.toDate()); counts[k] = Math.max(counts[k] || 0, 1); } });
   if (u.lastWorkoutDate && !counts[u.lastWorkoutDate]) counts[u.lastWorkoutDate] = 1;
   const cal = buildMonthCal(counts, u.restDays || {}, u.lastWorkoutDate, st.playerCalOffset || 0, true);
+  const bestSrk = Math.max(u.bestStreak || 0, trueStreakOf(st, u));
   const prObj = u.prDetails || {}, prKeys = Object.keys(prObj), oldPrs = Object.entries(u.prs || {});
   const prHtml = prKeys.length ? prKeys.sort().map(k => `<div class="pr-chip"><b>${esc(prObj[k].name || k)}</b><span style="color:var(--gold)">${prObj[k].weight} kg × ${prObj[k].reps}</span></div>`).join("")
     : oldPrs.length ? oldPrs.map(([k, w]) => `<div class="pr-chip"><b>${esc(k)}</b><span style="color:var(--gold)">${w} kg</span></div>`).join("") : `<div class="muted">No gym PRs logged yet.</div>`;
-  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u, 44)}<div><div>${esc(u.name)}</div><div class="muted">${tier.icon} ${tier.name} • Lv.${lv}</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:10px;"><span class="title-badge" style="cursor:pointer;" onclick="app.openTitleInfo('${u.uid}')">🏅 ${esc(titles[u.uid]||"Warrior")} ⓘ</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(u.gymCount||0)+(u.homeCount||0)+(u.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${u.bestStreak||0}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio</div></div></div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 Personal Records (PR Wall)</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Earned Badges</div><div class="badge-grid">${getBadges(u).map(b => `<div class="ach-badge ${b.ok ? "on" : ""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u, 44)}<div><div>${esc(u.name)}</div><div class="muted">${tier.icon} ${tier.name} • Lv.${lv}</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:10px;"><span class="title-badge" style="cursor:pointer;" onclick="app.openTitleInfo('${u.uid}')">🏅 ${esc(titles[u.uid]||"Warrior")} ⓘ</span></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${(u.gymCount||0)+(u.homeCount||0)+(u.cardioCount||0)}</div><div class="muted">Workouts</div></div><div class="stat-box"><div class="stat-val">🔥 ${bestSrk}d</div><div class="muted">Best Streak</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio</div></div></div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 Personal Records (PR Wall)</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Earned Badges</div><div class="badge-grid">${getBadges({...u,bestStreak:bestSrk}).map(b => `<div class="ach-badge ${b.ok ? "on" : ""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
   $("playerModal").classList.remove("hidden");
 }
 
 export function renderTitleInfoModal(st, uid) {
   const u = st.allUsers.find(x => x.uid === uid) || st.myProfile; if (!u) return;
   const titles = computeUniqueTitles(st.allUsers), curTitle = titles[u.uid] || "Warrior", info = getTitleExplain(curTitle);
+  const srk = trueStreakOf(st, u);
   let m = $("titleInfoModal");
   if (!m) { m = document.createElement("div"); m.id = "titleInfoModal"; m.className = "modal-bg hidden"; m.onclick = (e) => { if (e.target === m) m.classList.add("hidden"); }; m.innerHTML = `<div class="modal-card" id="titleInfoBody"></div>`; document.body.appendChild(m); }
   const allRows = TITLE_LIST.map(t => { const active = t.names.includes(curTitle.split(" • Lv.")[0]); return `<div class="pr-chip" style="flex-direction:column;gap:2px;${active?"border-color:#38bdf8;background:rgba(56,189,248,0.16);":""}"><b style="color:${active?"#7dd3fc":"#f4f7fd"}">${active?"✅ ":""}${t.names[0]}</b><span class="muted" style="font-size:11px;">${t.rule}</span></div>`; }).join("");
-  $("titleInfoBody").innerHTML = `<div class="card-title"><span>🏅 Title Info</span><button class="btn btn-ghost btn-sm" onclick="app.closeTitleInfo()">✕</button></div><div class="card" style="background:var(--card2);border-color:#38bdf8;padding:12px;margin-bottom:10px;"><div style="font-size:17px;font-weight:900;color:#7dd3fc;">${esc(curTitle)}</div><div style="font-size:13px;color:#dbe2f0;margin:4px 0;">${esc(info.meaning)}</div><div class="muted"><b>Why ${esc(u.name)} got it:</b> ${esc(info.rule)}</div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${u.gymCount||0} / ${u.homeCount||0} / ${u.cardioCount||0}</div><div class="muted">Gym / Home / Cardio</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio Dist.</div></div><div class="stat-box"><div class="stat-val">${u.prsHit||0} 🏆 • ${u.streak||0}d</div><div class="muted">PRs • Streak</div></div></div><div class="muted" style="margin:6px 0 8px;">Each title is unique in your squad (higher XP gets first pick).</div><div style="font-weight:800;font-size:13px;margin-bottom:6px;">All Squad Titles:</div>${allRows}`;
+  $("titleInfoBody").innerHTML = `<div class="card-title"><span>🏅 Title Info</span><button class="btn btn-ghost btn-sm" onclick="app.closeTitleInfo()">✕</button></div><div class="card" style="background:var(--card2);border-color:#38bdf8;padding:12px;margin-bottom:10px;"><div style="font-size:17px;font-weight:900;color:#7dd3fc;">${esc(curTitle)}</div><div style="font-size:13px;color:#dbe2f0;margin:4px 0;">${esc(info.meaning)}</div><div class="muted"><b>Why ${esc(u.name)} got it:</b> ${esc(info.rule)}</div></div><div class="stat-grid"><div class="stat-box"><div class="stat-val">${u.gymCount||0} / ${u.homeCount||0} / ${u.cardioCount||0}</div><div class="muted">Gym / Home / Cardio</div></div><div class="stat-box"><div class="stat-val">${u.totalVolumeKg||0} kg</div><div class="muted">Total Lifted</div></div><div class="stat-box"><div class="stat-val">${u.totalCardioKm||0} km</div><div class="muted">Cardio Dist.</div></div><div class="stat-box"><div class="stat-val">${u.prsHit||0} 🏆 • ${srk}d</div><div class="muted">PRs • Streak</div></div></div><div class="muted" style="margin:6px 0 8px;">Each title is unique in your squad (higher XP gets first pick).</div><div style="font-weight:800;font-size:13px;margin-bottom:6px;">All Squad Titles:</div>${allRows}`;
   m.classList.remove("hidden");
 }
 
