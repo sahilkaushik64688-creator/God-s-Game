@@ -1,5 +1,5 @@
 import { $, showToast } from "./helpers.js";
-import { renderRtFormRows } from "./views.js";
+import { renderRtFormRows, renderTrainBuilder } from "./views.js";
 import { ensureLibrary, setLibGroup, setLibEquip, setLibQuery, openExModal, closeExModal, getExById, addExToExistingPlan } from "./library.js";
 import { openCoachModal, closeCoachModal, generateCoachPlan, saveCoachWeek } from "./planner.js";
 import { openProPlans, viewProPlan, saveProPlan } from "./proplans.js";
@@ -7,6 +7,20 @@ import { initHelp, openHelp, closeHelp, startTour, finishTour } from "./help.js"
 
 export function attachExtras(app, st) {
   Object.assign(app, {
+    moveRtEx(from, to) {
+      from = Number(from); to = Number(to);
+      if (isNaN(to) || to === from || to < 0 || to >= st.rtExRows.length) return;
+      const [item] = st.rtExRows.splice(from, 1);
+      st.rtExRows.splice(to, 0, item);
+      renderRtFormRows(st);
+    },
+    moveExRow(from, to) {
+      from = Number(from); to = Number(to);
+      if (isNaN(to) || to === from || to < 0 || to >= st.exerciseRows.length) return;
+      const [item] = st.exerciseRows.splice(from, 1);
+      st.exerciseRows.splice(to, 0, item);
+      renderTrainBuilder(st);
+    },
     ensureLib() { ensureLibrary(); },
     setLibGroup(g) { setLibGroup(g); },
     setLibEquip(e) { setLibEquip(e); },
@@ -23,7 +37,7 @@ export function attachExtras(app, st) {
       $("rtType").value = ex.equipment === "body only" ? "home" : "gym";
       $("rtScope").value = st.planScope;
       if ($("rtDay")) $("rtDay").value = "";
-      st.rtExRows = [{ name: ex.name, sets: 3, reps: 10 }];
+      st.rtExRows = [{ name: ex.name, sets: 3, reps: "10" }];
       renderRtFormRows(st);
       $("routineForm").classList.remove("hidden");
       app.switchTab("Routines");
@@ -33,7 +47,8 @@ export function attachExtras(app, st) {
       const ex = getExById(id); if (!ex) return;
       closeExModal();
       app.setTrainMode(eq);
-      st.exerciseRows.push({ name: ex.name, setsList: [{ reps: 12, weight: eq === "gym" ? 20 : 0 }] });
+      st.exerciseRows.push({ name: ex.name, unit: eq === "gym" ? "kg" : "reps", isBw: false, setsList: [{ reps: 12, weight: eq === "gym" ? 20 : 0 }], dropSets: [] });
+      renderTrainBuilder(st);
       app.switchTab("Train");
       showToast(`⚡ Added "${ex.name}" to Train!`);
     },
