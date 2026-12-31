@@ -4,6 +4,7 @@ import { ensureLibrary, setLibGroup, setLibEquip, setLibQuery, openExModal, clos
 import { openCoachModal, closeCoachModal, generateCoachPlan, saveCoachWeek } from "./planner.js";
 import { openProPlans, viewProPlan, saveProPlan } from "./proplans.js";
 import { initHelp, openHelp, closeHelp, startTour, finishTour } from "./help.js";
+import { initArc, renderArc, pickArcPhoto, clearArcPhotos, playArcMorph, closeArcMorph } from "./arc.js";
 
 export function attachExtras(app, st) {
   Object.assign(app, {
@@ -78,8 +79,15 @@ export function attachExtras(app, st) {
     closeHelp() { closeHelp(); },
     startTour() { startTour(0); },
     tourStep(n) { startTour(n); },
-    finishTour() { finishTour(); }
+    finishTour() { finishTour(); },
+    renderArc() { renderArc(); },
+    pickArcPhoto(s) { pickArcPhoto(s); },
+    clearArcPhotos() { clearArcPhotos(); },
+    playArcMorph() { playArcMorph(); },
+    closeArcMorph() { closeArcMorph(); },
+    jumpArcStage(i) { window._ggArcDraw?.(i); }
   });
   initHelp();
+  initArc(st);
 }
 export const EXTRAS_READY = true;
