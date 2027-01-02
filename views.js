@@ -4,6 +4,7 @@ import {
   getTodayFuel, formatEx, formatTime
 } from "./helpers.js";
 import { DAYS, FULL_DAYS, getDayIdx, buildMonthCal, computeTrueStreak, renderMe } from "./me.js";
+import { buildHeroCardHtml, openEvoPreview } from "./charart.js";
 
 export { renderMe };
 
@@ -37,8 +38,7 @@ function rpgStats(u, srk) {
 function arcDayText() {
   const s = new Date(2027, 0, 1), n = new Date();
   if (n < s) return "DAY 0 / 90";
-  const d = Math.min(90, Math.floor((n - s) / 86400000) + 1);
-  return `DAY ${d} / 90`;
+  return `DAY ${Math.min(90, Math.floor((n - s) / 86400000) + 1)} / 90`;
 }
 
 function trueStreakOf(st, u) {
@@ -52,26 +52,12 @@ function trueStreakOf(st, u) {
 
 function renderHeroCard(st) {
   const p = st.myProfile, feed = $("tabFeed"); if (!p || !feed) return;
+  if (window.app && !window.app.openEvoPreview) window.app.openEvoPreview = (uid) => openEvoPreview(st, uid);
   let hc = $("ggHeroCard");
-  if (!hc) { hc = document.createElement("div"); hc.id = "ggHeroCard"; hc.className = "hero-card"; feed.insertBefore(hc, feed.firstChild); }
-  const { level, cur, need, pct } = getLevelInfo(p.xp || 0), srk = trueStreakOf(st, p);
-  const mult = (1 + Math.min(srk * 0.05, 0.5)).toFixed(2), tier = getRankTier(level);
-  const rs = rpgStats(p, srk), sr = subRank(level);
-  hc.innerHTML = `<div class="hero-day-row"><span class="arc-lbl">${arcDayText()}</span><span class="arc-sub">🔥 ${srk}d • ${mult}× XP</span></div>
-    <div class="hero-main">
-      <div class="hero-left">
-        <div class="hero-name">${esc(p.name)}</div>
-        <div class="hero-lv-row"><span class="hero-lv-lbl">LV</span><span class="hero-lv-num">${level}</span></div>
-        <div class="xp-bar-bg" style="margin:4px 0;"><div class="xp-bar-fill" style="width:${pct}%;"></div></div>
-        <div class="muted" style="font-size:10.5px;">${need - cur} XP to Lv.${level + 1}</div>
-      </div>
-      <div class="hero-portrait" onclick="app.pickDp()" title="Change avatar">
-        <div class="hero-aura"></div>
-        ${avatarHtml(p, 90)}
-        <span class="hero-tier-tag ${tier.cls}">${sr}</span>
-      </div>
-    </div>
-    <div class="rpg-stats">${Object.entries(rs).map(([k, v]) => `<div class="rpg-stat">${k}<b>${v}</b></div>`).join("")}</div>`;
+  if (!hc) { hc = document.createElement("div"); hc.id = "ggHeroCard"; hc.className = "hb-card"; feed.insertBefore(hc, feed.firstChild); }
+  else hc.className = "hb-card";
+  const lv = getLevelInfo(p.xp || 0).level, srk = trueStreakOf(st, p);
+  hc.innerHTML = buildHeroCardHtml(p, srk, subRank(lv), rpgStats(p, srk), arcDayText(), true);
 }
 
 export function renderHUD(st) {
@@ -79,18 +65,13 @@ export function renderHUD(st) {
   const titles = computeUniqueTitles(st.allUsers), { level, cur, need, pct } = getLevelInfo(p.xp || 0);
   const tier = getRankTier(level), streak = trueStreakOf(st, p);
   $("hudAvatar").innerHTML = avatarHtml(p, 38);
-  $("hudName").textContent = p.name;
-  $("hudName").className = "player-name";
-  $("hudTitle").textContent = `${titles[p.uid] || "Warrior"} ⓘ`;
-  $("hudTitle").className = "title-badge";
-  $("hudTitle").style.cursor = "pointer";
-  $("hudTitle").onclick = () => window.app.openTitleInfo(p.uid);
+  $("hudName").textContent = p.name; $("hudName").className = "player-name";
+  $("hudTitle").textContent = `${titles[p.uid] || "Warrior"} ⓘ`; $("hudTitle").className = "title-badge";
+  $("hudTitle").style.cursor = "pointer"; $("hudTitle").onclick = () => window.app.openTitleInfo(p.uid);
   $("hudStreak").textContent = `🔥 ${streak}d`;
-  $("hudTier").textContent = `${tier.icon} ${tier.name}`;
-  $("hudTier").className = `pill ${tier.cls}`;
+  $("hudTier").textContent = `${tier.icon} ${tier.name}`; $("hudTier").className = `pill ${tier.cls}`;
   $("hudLevel").textContent = `Lv. ${level}`;
-  $("hudXpFill").style.width = `${pct}%`;
-  $("hudXpLabel").textContent = `${cur} / ${need} XP`;
+  $("hudXpFill").style.width = `${pct}%`; $("hudXpLabel").textContent = `${cur} / ${need} XP`;
   $("hudMult").textContent = `Streak: ${(1 + Math.min(streak * 0.05, 0.5)).toFixed(2)}×`;
   renderHeroCard(st);
 }
@@ -172,6 +153,7 @@ export function renderRoutines(st) {
 
 export function renderPlayerModal(st, uid) {
   const u = st.allUsers.find(x => x.uid === uid); if (!u) return;
+  if (window.app && !window.app.openEvoPreview) window.app.openEvoPreview = (id) => openEvoPreview(st, id);
   const titles = computeUniqueTitles(st.allUsers), lv = getLevelInfo(u.xp || 0).level, srk = trueStreakOf(st, u);
   const rs = rpgStats(u, srk), sr = subRank(lv), bestSrk = Math.max(u.bestStreak || 0, srk);
   const counts = { ...(u.workoutDays || {}) };
@@ -180,7 +162,7 @@ export function renderPlayerModal(st, uid) {
   const cal = buildMonthCal(counts, u.restDays || {}, u.lastWorkoutDate, st.playerCalOffset || 0, true);
   const prObj = u.prDetails || {}, prKeys = Object.keys(prObj), oldPrs = Object.entries(u.prs || {});
   const prHtml = prKeys.length ? prKeys.sort().map(k => `<div class="pr-chip"><b>${esc(prObj[k].name||k)}</b><span style="color:var(--gold)">${prObj[k].weight} kg × ${prObj[k].reps}</span></div>`).join("") : oldPrs.length ? oldPrs.map(([k,w])=>`<div class="pr-chip"><b>${esc(k)}</b><span style="color:var(--gold)">${w} kg</span></div>`).join("") : `<div class="muted">No gym PRs yet.</div>`;
-  $("playerModalBody").innerHTML = `<div class="card-title"><div style="display:flex;align-items:center;gap:10px;">${avatarHtml(u,48)}<div><div>${esc(u.name)}</div><div class="muted">${sr} • Lv.${lv} • 🔥 ${bestSrk}d</div></div></div><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div style="margin-bottom:8px;"><span class="title-badge" style="cursor:pointer;" onclick="app.openTitleInfo('${u.uid}')">🏅 ${esc(titles[u.uid]||"Warrior")} ⓘ</span></div><div class="rpg-stats" style="margin:6px 0 10px;">${Object.entries(rs).map(([k,v])=>`<div class="rpg-stat">${k}<b>${v}</b></div>`).join("")}</div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 PR Wall</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Badges</div><div class="badge-grid">${getBadges({...u,bestStreak:bestSrk}).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
+  $("playerModalBody").innerHTML = `<div class="card-title"><span>⚔️ Character Card</span><button class="btn btn-ghost btn-sm" onclick="app.closePlayer()">✕</button></div><div class="hb-card" style="padding:11px;margin-bottom:10px;">${buildHeroCardHtml(u, srk, sr, rs, "", false)}</div><div style="margin-bottom:8px;"><span class="title-badge" style="cursor:pointer;" onclick="app.openTitleInfo('${u.uid}')">🏅 ${esc(titles[u.uid]||"Warrior")} ⓘ</span></div><div style="font-weight:800;margin:8px 0 6px;">📅 Monthly Activity</div><div class="cal-grid" style="margin-bottom:10px;">${cal.html}</div><div style="font-weight:800;margin:8px 0 6px;">🏆 PR Wall</div>${prHtml}<div style="font-weight:800;margin:10px 0 6px;">🎖️ Badges</div><div class="badge-grid">${getBadges({...u,bestStreak:bestSrk}).map(b=>`<div class="ach-badge ${b.ok?"on":""}"><span style="font-size:18px;">${b.ico}</span><div><b>${esc(b.name)}</b><div class="muted" style="font-size:10px;">${esc(b.desc)}</div></div></div>`).join("")}</div>`;
   $("playerModal").classList.remove("hidden");
 }
 
